@@ -40,18 +40,19 @@ for cid, spk, lines in CHUNKS:
         clean = " ".join(re.sub(r"\[[^\]]*\]", " ", text).split())
         BY_KEY.setdefault(key, []).append((cid, i, spk, clean, LINES_META[cid][i]["dur"]))
 
-GAP = 0.32
-TL = {}              # key -> [(start, end, speaker, text, chunk, idx)] in shot-local seconds
+TL = {}              # key -> [(start, end, speaker, text, chunk, idx)] in shot-local seconds (clip in/out)
 D = {}               # key -> shot duration
+TIMINGS = json.load(open(os.path.join(HERE, "vo", "timings.json")))   # raw speech spans inside each take
+GAP_MIN, GAP_MAX, GAP_SPEAKER = 0.15, 0.6, 0.35
 
 
-def layout(key, lead=0.35, tail=0.55, min_dur=1.6):
-    t, out = lead, []
-    for cid, i, spk, text, dur in BY_KEY.get(key, []):
-        out.append((t, t + dur, spk, text, cid, i)); t += dur + GAP
-    TL[key] = out
-    D[key] = max(min_dur, (t - GAP if out else 0) + tail)
-    return D[key]
+def speech_gap(prev, cur):
+    """Silence before a line: the pause the voice actually took in the take (clamped), else a speaker-change gap."""
+    if prev is None: return 0.0
+    (pc, pi), (cc, ci) = prev, cur
+    if pc == cc and ci == pi + 1 and cc in TIMINGS:
+        return clamp(TIMINGS[cc][ci][0] - TIMINGS[cc][pi][1], GAP_MIN, GAP_MAX)
+    return GAP_SPEAKER
 
 
 def L(key, n):        # (start, end) of the n-th line of a shot
@@ -961,10 +962,10 @@ EDL = [
     ("quiet_home", s_quiet_home, None, {}, dict(focus=(980, 450)), None),
     ("discover", s_discover, None, {}, dict(focus=(980, 450)), None),
     ("tapping", s_tapping, None, {}, dict(focus=(980, 450)), None),
-    ("shop0", shop_shot(0), None, dict(lead=0.15, tail=0.35), dict(zoom=(1.0, 1.04)), None),
-    ("shop1", shop_shot(1), None, dict(lead=0.15, tail=0.35), dict(zoom=(1.0, 1.04)), None),
-    ("shop2", shop_shot(2), None, dict(lead=0.15, tail=0.35), dict(zoom=(1.0, 1.04)), None),
-    ("shop3", shop_shot(3), None, dict(lead=0.15, tail=0.35), dict(zoom=(1.0, 1.04)), None),
+    ("shop0", shop_shot(0), None, dict(min_dur=1.2), dict(zoom=(1.0, 1.04)), None),
+    ("shop1", shop_shot(1), None, dict(min_dur=1.2), dict(zoom=(1.0, 1.04)), None),
+    ("shop2", shop_shot(2), None, dict(min_dur=1.2), dict(zoom=(1.0, 1.04)), None),
+    ("shop3", shop_shot(3), None, dict(min_dur=1.2), dict(zoom=(1.0, 1.04)), None),
     ("checkout", s_checkout, None, {}, dict(zoom=(1.0, 1.05)), None),
     ("smiles", s_smiles, None, {}, {}, BUB_SMILES),
     ("shadow_appears", s_shadow_appears, None, dict(lead=0.8), dict(focus=(1000, 400)), None),
@@ -1001,12 +1002,12 @@ EDL = [
     ("over", s_over_him, None, {}, dict(zoom=(1.0, 1.08), focus=(900, 500)), None),
     ("angry", s_angry, None, {}, dict(zoom=(1.0, 1.1)), BUB_ANGRY),
     ("start_sell", s_start_selling, None, {}, {}, None),
-    ("sold0", sold_shot(0), None, dict(lead=0.15, tail=0.35), dict(zoom=(1.0, 1.04)), None),
-    ("sold1", sold_shot(1), None, dict(lead=0.15, tail=0.35), dict(zoom=(1.0, 1.04)), None),
-    ("sold2", sold_shot(2), None, dict(lead=0.15, tail=0.35), dict(zoom=(1.0, 1.04)), None),
-    ("sold3", sold_shot(3), None, dict(lead=0.15, tail=0.35), dict(zoom=(1.0, 1.04)), None),
-    ("empties", s_empties, None, dict(min_dur=4.5), dict(zoom=(1.06, 1.0)), None),
-    ("plans", s_plans, None, dict(tail=1.2), dict(zoom=(1.0, 1.04)), None),
+    ("sold0", sold_shot(0), None, dict(min_dur=1.1), dict(zoom=(1.0, 1.04)), None),
+    ("sold1", sold_shot(1), None, dict(min_dur=1.1), dict(zoom=(1.0, 1.04)), None),
+    ("sold2", sold_shot(2), None, dict(min_dur=1.1), dict(zoom=(1.0, 1.04)), None),
+    ("sold3", sold_shot(3), None, dict(min_dur=1.1), dict(zoom=(1.0, 1.04)), None),
+    ("empties", s_empties, None, dict(min_dur=3.0), dict(zoom=(1.06, 1.0)), None),
+    ("plans", s_plans, None, dict(tail=0.9), dict(zoom=(1.0, 1.04)), None),
     ("nothing", s_nothing_left, None, {}, {}, None),
     ("sits", s_sits, None, {}, {}, None),
     ("silence", s_silence, None, dict(tail=1.0), dict(zoom=(1.0, 1.12), focus=(960, 600)), None),
@@ -1018,9 +1019,9 @@ EDL = [
     ("call", s_call, None, {}, dict(zoom=(1.0, 1.06), focus=(960, 600)), BUB_CALL),
     ("marcus_answer", s_marcus_answer, None, {}, {}, BUB_MARCUS),
     ("game", s_game, None, dict(tail=1.0), dict(zoom=(1.0, 1.05)), None),
-    ("cook", s_cook, None, dict(min_dur=2.6), dict(focus=(900, 450)), None),
-    ("walk", s_walk, None, dict(min_dur=2.6), {}, None),
-    ("save", s_save, None, dict(min_dur=2.8), dict(zoom=(1.0, 1.04)), None),
+    ("cook", s_cook, None, dict(min_dur=1.8), dict(focus=(900, 450)), None),
+    ("walk", s_walk, None, dict(min_dur=1.8), {}, None),
+    ("save", s_save, None, dict(min_dur=1.8), dict(zoom=(1.0, 1.04)), None),
     ("nobox", s_nobox, None, dict(tail=1.0), dict(zoom=(1.0, 1.06), focus=(960, 650)), None),
     ("ad", s_ad, None, dict(tail=1.2), dict(zoom=(1.0, 1.06)), None),
     ("final", s_final, None, dict(tail=1.2), dict(zoom=(1.0, 1.1), focus=(960, 650)), None),
@@ -1028,16 +1029,13 @@ EDL = [
 ]
 
 
-def make_overlay(key, extra, bubbles):
+def make_overlay(key, extra):
+    """Every spoken line (narrator and characters) is a bottom caption; no speech bubbles."""
     def f(c, t):
         if extra: extra(c, t)
+        if key == "moral": return                 # moral card shows its own text
         for a, b, spk, text, *_ in TL[key]:
-            if key == "moral": continue           # moral card shows its own text
-            if bubbles and spk in bubbles:
-                x, y, tail = bubbles[spk]
-                bubble(c, t, a - 0.1, b + 0.3, text, x, y, tail, type_speed=max(0.4, (b - a) * 0.7))
-            else:
-                caption(c, t, a - 0.05, b + 0.15, text)
+            caption(c, t, a - 0.05, b + 0.1, text)
     return f
 
 
@@ -1047,13 +1045,43 @@ _skip = [k for k, *_ in EDL if BY_KEY.get(k) and not any((cid, i) in _real for c
 if _skip and not os.environ.get("ALL_SHOTS"):
     print(f"leaving out {len(_skip)} unrecorded shots: {', '.join(_skip)}")
     EDL = [e for e in EDL if e[0] not in _skip]
-SHOTS, STARTS = [], {}
-acc = 0.0
+# One continuous voice timeline: lines keep their natural pauses, shots cut just before a line starts.
+# Extra silence only where a shot needs min_dur for its visuals, or a deliberate beat (tail > 0.55) after it.
+from vo_build import PAD_IN, PAD_OUT
+STARTS = {}
+speech_end, prev_line, prev = None, None, None      # prev = (key, min_dur)
 for key, scene, extra, lay, cam, bub in EDL:
-    dur = layout(key, **lay)
-    STARTS[key] = acc; acc += dur
-    SHOTS.append(Shot(dur, scene, make_overlay(key, extra, bub), **cam))
-TOTAL = acc
+    lines = BY_KEY.get(key, [])
+    md = lay.get("min_dur", 1.6)
+    if lines:
+        gap = speech_gap(prev_line, lines[0][:2]) if speech_end is not None else 0.0
+        s0 = speech_end + gap if speech_end is not None else 0.4
+        cut = s0 - (min(0.25, gap * 0.5) if speech_end is not None else 0.4)
+    else:
+        cut = speech_end + 0.4 if speech_end is not None else 0.0
+        s0 = None
+    if prev is None:
+        cut = 0.0
+    else:
+        floor_ = STARTS[prev[0]] + prev[1]
+        if cut < floor_:
+            if s0 is not None: s0 += floor_ - cut
+            cut = floor_
+    STARTS[key] = cut
+    out, t = [], s0
+    for j, (cid, i, spk, text, dur) in enumerate(lines):
+        if j: t = speech_end + speech_gap(prev_line, (cid, i))
+        w = t - PAD_IN
+        out.append((w - cut, w - cut + dur, spk, text, cid, i))
+        speech_end, prev_line = w + dur - PAD_OUT, (cid, i)
+    if lines: speech_end += max(0.0, lay.get("tail", 0.55) - 0.55)
+    TL[key] = out
+    prev = (key, md)
+keys = [e[0] for e in EDL]
+for k, nk in zip(keys, keys[1:]): D[k] = STARTS[nk] - STARTS[k]
+D[keys[-1]] = max(EDL[-1][3].get("min_dur", 1.6), speech_end + 1.8 - STARTS[keys[-1]])
+TOTAL = STARTS[keys[-1]] + D[keys[-1]]
+SHOTS = [Shot(D[key], scene, make_overlay(key, extra), **cam) for key, scene, extra, lay, cam, bub in EDL]
 
 
 def build_audio(path):
