@@ -2,7 +2,7 @@
 line = (shot_key, text) ; text may start with [audio tags] which are spoken-direction only (stripped for captions).
 """
 VOICES = {
-    "N": ("q6K6eJHlET6X3ASlVWD9", "Clark (narrator)"),
+    "N": ("k0oRjDwazplPRQKtXvUn", "Keanu - storyteller (narrator)"),
     "J": ("dZcZzoYtieOVoeMG4prZ", "Adrian/Roger (Jay)"),
     "S": ("6qtlupOXBYtv2nYY2VgL", "Grav - deep, dark (demon); pitched down in vo_build"),
     "M": ("TLC61WvtioR7PrhxZ1RH", "Leo (Marcus)"),
