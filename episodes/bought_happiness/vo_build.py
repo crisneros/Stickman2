@@ -12,10 +12,12 @@ SR = 44100
 HERE = os.path.dirname(os.path.abspath(__file__))
 RAW, LINES = os.path.join(HERE, "vo", "raw"), os.path.join(HERE, "vo", "lines")
 PAD_IN, PAD_OUT = 0.04, 0.12
+PITCH = {"S": 0.80}   # speaker -> pitch factor (the demon sits about 4 semitones lower, same timing)
 
 
-def decode(path):
-    pcm = subprocess.run(["ffmpeg", "-v", "error", "-i", path, "-f", "f32le", "-ac", "1", "-ar", str(SR), "-"],
+def decode(path, pitch=1.0):
+    af = ["-af", f"rubberband=pitch={pitch}"] if pitch != 1.0 else []
+    pcm = subprocess.run(["ffmpeg", "-v", "error", "-i", path, *af, "-f", "f32le", "-ac", "1", "-ar", str(SR), "-"],
                          capture_output=True, check=True).stdout
     return np.frombuffer(pcm, np.float32)
 
@@ -37,7 +39,7 @@ def main():
     for cid, spk, lines in CHUNKS:
         raw = os.path.join(RAW, cid + ".mp3")
         if cid in timings and os.path.exists(raw):
-            x = decode(raw); spans = timings[cid]
+            x = decode(raw, PITCH.get(spk, 1.0)); spans = timings[cid]
             assert len(spans) == len(lines), (cid, len(spans), len(lines))
             out[cid] = []
             for i, (a, b) in enumerate(spans):

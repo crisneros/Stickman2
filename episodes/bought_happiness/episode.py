@@ -109,12 +109,77 @@ def apartment(c, t, stuff=True, tv_on=True, pc=True, boxes=0, avoid=None):
     if boxes: pile(c, boxes, avoid)
 
 
-def shadow(c, x, y, s, t, expr=GRIN, alpha=1.0, pose="idle", look=(0.4, 0.0), talking=False):
+SMOKE = (0.12, 0.08, 0.15)
+SMOKE_LITE = (0.26, 0.15, 0.30)
+
+
+def _cloud(c, puffs, col, lw=7):
+    """Flat cartoon cloud: union of circles, one outline under one fill."""
+    for px, py, r in puffs: c.new_sub_path(); c.arc(px, py, r, 0, 2 * math.pi)
+    c.set_source_rgb(*LINE); c.set_line_width(lw * 2); c.stroke()
+    for px, py, r in puffs: c.new_sub_path(); c.arc(px, py, r, 0, 2 * math.pi)
+    c.set_source_rgb(*col); c.fill()
+
+
+def _demon_back(c, t):
+    """Billowing smoke mane behind the head and shoulders (local units: feet at 0, s=1)."""
+    puffs = []
+    for k in range(22):
+        a = -math.pi * (-0.12 + 1.24 * k / 21)
+        wob = 1 + 0.05 * math.sin(t * 1.3 + k * 1.7)
+        rx, ry = (175, 215) if k % 2 else (150, 190)
+        puffs.append((math.cos(a) * rx * wob, -585 + math.sin(a) * ry * wob, 34 + 8 * math.sin(t * 2.2 + k * 0.9)))
+    _cloud(c, puffs, SMOKE_LITE, 4)
+
+
+def _demon_tail(c, t):
+    """Legs dissolve into a swirling smoke tail that tapers to a wisp."""
+    puffs = []
+    for k in range(14):
+        d = k / 13                                           # 0 at the waist .. 1 at the tip
+        sway = math.sin(t * 1.6 - d * 3.4) * 55 * d
+        puffs.append((sway + (22 if k % 2 else -22) * (1 - d), -265 + d * 255, lerp(78, 14, d) + 5 * math.sin(t * 2.5 + k)))
+    _cloud(c, puffs, SMOKE_LITE, 4)
+
+
+def _horns(c, t, bob):
+    for sx in (-1, 1):
+        c.save(); c.translate(0, HEAD_Y + bob)
+        def horn(sx=sx):
+            c.move_to(sx * 40, -82); c.curve_to(sx * 70, -150, sx * 120, -180, sx * 150, -250)
+            c.curve_to(sx * 135, -170, sx * 100, -120, sx * 82, -58); c.close_path()
+        outline_fill(c, horn, (0.55, 0.08, 0.12), 5)
+        c.move_to(sx * 132, -205); c.curve_to(sx * 140, -225, sx * 146, -238, sx * 150, -250)
+        c.set_source_rgb(0.85, 0.25, 0.20); c.set_line_width(5); c.set_line_cap(1); c.stroke()
+        c.restore()
+
+
+def _wisps(c, t):
+    for k in range(9):
+        p = (t * 0.35 + k / 9) % 1
+        x0 = math.sin(k * 2.3) * 220 + math.sin(t + k) * 20
+        c.new_sub_path(); c.arc(x0, -780 - p * 260, 26 * (1 - p) + 6, 0, 2 * math.pi)
+        c.set_source_rgba(*SMOKE_LITE, 0.75 * (1 - p)); c.fill()
+
+
+def shadow(c, x, y, s, t, expr=GRIN, alpha=1.0, pose="idle", look=(0.4, 0.0), talking=False, prop=None):
+    """Jay's smoke demon: his dark silhouette with horns and burning eyes, billowing at the edges,
+    legs dissolved into a swirling tail."""
     if alpha <= 0: return
-    g = cairo.RadialGradient(x, y - 450 * s, 0, x, y - 450 * s, 520 * s)
-    g.add_color_stop_rgba(0, 0.20, 0.05, 0.25, 0.55 * alpha); g.add_color_stop_rgba(1, 0.20, 0.05, 0.25, 0)
+    g = cairo.RadialGradient(x, y - 450 * s, 0, x, y - 450 * s, 560 * s)
+    g.add_color_stop_rgba(0, 0.35, 0.04, 0.10, 0.50 * alpha); g.add_color_stop_rgba(1, 0.20, 0.03, 0.12, 0)
     c.set_source(g); c.paint()
-    ghost(c, alpha, lambda: character(c, SHADOW, x, y, s, t, expr, pose, look=look, talking=talking))
+    def draw():
+        local = lambda fn: (c.save(), c.translate(x, y), c.scale(s, s), fn(), c.restore())
+        local(lambda: _wisps(c, t))
+        local(lambda: _demon_back(c, t))
+        local(lambda: _horns(c, t, 0))
+        character(c, SHADOW, x, y, s, t, expr, pose, look=look, talking=talking, prop=prop)
+        local(lambda: _demon_tail(c, t))
+        ex = x + look[0] * 7 * s
+        for sx in (-1, 1):                                   # ember glow over the red irises
+            _glow(c, ex + sx * 38 * s, y + (HEAD_Y + 5) * s, 60 * s, (1.0, 0.15, 0.1), 0.55 + 0.15 * math.sin(t * 5))
+    ghost(c, alpha, draw)
 
 
 def peanuts(c, t, x, y):
@@ -707,11 +772,11 @@ def s_takes_phone(c, t):
     night(c, 0.62)
     sleeper(c, t); zzz(c, t, 640, 380)
     up = t > 1.0
-    shadow(c, 1080, FLOOR + 230, 1.6, t, look=(0, 0.6) if up else (-0.7, 0.5), pose="phone" if up else "idle")
+    shadow(c, 1080, FLOOR + 230, 1.6, t, look=(0, 0.6) if up else (-0.7, 0.5), pose="phone" if up else "idle",
+           prop="phone" if up else None)
     if up:
         _glow(c, 1150, 330, 300, (0.55, 0.75, 1.0), 0.4 * ease((t - 1.0) / 0.4))
         # the phone itself in the shadow's hand
-        ghost(c, 1.0, lambda: character(c, SHADOW, 1080, FLOOR + 230, 1.6, t, GRIN, "phone", look=(0, 0.6), prop="phone"))
     else:
         outline_fill(c, lambda: rrect(c, 700, 735, 70, 36, 8), (0.1, 0.1, 0.12), 3)
 
@@ -859,18 +924,15 @@ def s_glow(c, t):
     cabinet(c, 1500, t, drawer=1.0, glow=0.5)
     sleeper(c, t, expr="scared", look=(0.8, 0.0), sweat=True)
     k = ease((t - L("glow", 1)[0]) / 1.2)
-    shadow(c, 1130, FLOOR + 200, 1.5, t, look=(0, 0.6), pose="phone", alpha=k)
+    shadow(c, 1130, FLOOR + 200, 1.5, t, look=(0, 0.6), pose="phone", alpha=k, prop="phone")
     if k > 0:
-        ghost(c, k, lambda: character(c, SHADOW, 1130, FLOOR + 200, 1.5, t, GRIN, "phone", look=(0, 0.6), prop="phone"))
         _glow(c, 1190, 400, 280, (0.55, 0.75, 1.0), 0.45 * k)
 
 
 def s_charge(c, t):
     apartment(c, t, boxes=50, tv_on=False, avoid=(150, 930))
     night(c, 0.7)
-    shadow(c, 760, 1500, 1.85, t, expr=GRIN, look=(0.5, 0.6), talking=talk("charge", "S", t), pose="phone")
-    ghost(c, 1.0, lambda: character(c, SHADOW, 760, 1500, 1.85, t, GRIN, "phone", look=(0.5, 0.6), prop="phone",
-                                    talking=talk("charge", "S", t)))
+    shadow(c, 760, 1500, 1.85, t, expr=GRIN, look=(0.5, 0.6), talking=talk("charge", "S", t), pose="phone", prop="phone")
     _glow(c, 860, 560, 340, (0.55, 0.75, 1.0), 0.35)
     character(c, JAY_ROUGH, 1250, FLOOR + 40, 1.0, t, "scared", "beg", look=(-0.6, -0.6), seated=True, sweat=True)
 
@@ -979,6 +1041,12 @@ def make_overlay(key, extra, bubbles):
     return f
 
 
+# Shots whose lines are all still unrecorded are left out of the cut (set ALL_SHOTS=1 to keep them, e.g. for QC)
+_real = {(cid, i) for cid, v in LINES_META.items() for i, l in enumerate(v) if l["real"]}
+_skip = [k for k, *_ in EDL if BY_KEY.get(k) and not any((cid, i) in _real for cid, i, *_ in BY_KEY[k])]
+if _skip and not os.environ.get("ALL_SHOTS"):
+    print(f"leaving out {len(_skip)} unrecorded shots: {', '.join(_skip)}")
+    EDL = [e for e in EDL if e[0] not in _skip]
 SHOTS, STARTS = [], {}
 acc = 0.0
 for key, scene, extra, lay, cam, bub in EDL:

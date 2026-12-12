@@ -4,7 +4,7 @@ line = (shot_key, text) ; text may start with [audio tags] which are spoken-dire
 VOICES = {
     "N": ("q6K6eJHlET6X3ASlVWD9", "Clark (narrator)"),
     "J": ("dZcZzoYtieOVoeMG4prZ", "Adrian/Roger (Jay)"),
-    "S": ("QjEdRoRdZC2i3ncmFpNy", "Obsidian (shadow)"),
+    "S": ("6qtlupOXBYtv2nYY2VgL", "Grav - deep, dark (demon); pitched down in vo_build"),
     "M": ("TLC61WvtioR7PrhxZ1RH", "Leo (Marcus)"),
 }
 
@@ -28,9 +28,9 @@ CHUNKS = [
     ("N2", "N", [
         ("shadow_appears", "[ominous] Behind him, a dark shadow appears."),
         ("shadow_appears", "It looks exactly like him, except it has a permanent grin."),
-        ("whisper", "The shadow whispers:"),
     ]),
-    ("S1", "S", [("whisper", "[whispers] You've been working hard. You deserve something nice.")]),
+    ("N2b", "N", [("whisper", "Then it speaks.")]),
+    ("S1", "S", [("whisper", "[menacing] You've been working hard. You deserve something nice.")]),
     ("N3", "N", [
         ("agrees", "Jay agrees."),
         ("unbox", "At first, his apartment feels amazing."),
@@ -53,11 +53,11 @@ CHUNKS = [
         ("ignore", "He ignores that too."),
         ("grows", "The shadow grows bigger."),
     ]),
-    ("S2", "S", [("grows", "[whispers] Don't worry about it. You can pay later.")]),
+    ("S2", "S", [("grows", "[slowly] Don't worry about it. You can pay later.")]),
     # ---- middle act: the shadow takes over
     ("N10", "N", [
         ("night_tall", "Every night, the shadow grows a little taller."),
-        ("night_tall", "At first, it only whispers."),
+        ("night_tall", "At first, it only talks."),
         ("takes_phone", "[ominous] Then one night, while Jay sleeps, it picks up his phone."),
         ("shadow_taps", "Its thumb finds the button."),
         ("shadow_taps", "[slowly] Pay in 4. Pay in 4. Pay in 4."),
@@ -73,14 +73,14 @@ CHUNKS = [
         ("delete", "So Jay deletes the app."),
         ("back", "The next morning, it's back on his home screen."),
     ]),
-    ("S3", "S", [("back_s", "[whispers] You didn't really want to delete it.")]),
+    ("S3", "S", [("back_s", "[amused] You didn't really want to delete it.")]),
     ("N12", "N", [
         ("drawer", "That night, he locks his phone in a drawer."),
         ("buzz3am", "At three A.M., a buzz wakes him up."),
         ("glow", "The drawer is open."),
         ("glow", "[quietly] And the shadow is right there in the dark, scrolling."),
     ]),
-    ("S4", "S", [("charge", "[whispers] We both know who's in charge now.")]),
+    ("S4", "S", [("charge", "[menacing] We both know who's in charge now.")]),
     ("N13", "N", [("gives_up", "Jay stops fighting it.")]),
     ("N6", "N", [
         ("buy_more", "Jay buys more."),
