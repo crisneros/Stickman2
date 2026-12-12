@@ -167,6 +167,104 @@
    "real": true
   }
  ],
+ "N10": [
+  {
+   "dur": 3.18,
+   "real": false
+  },
+  {
+   "dur": 2.1,
+   "real": false
+  },
+  {
+   "dur": 4.26,
+   "real": false
+  },
+  {
+   "dur": 2.1,
+   "real": false
+  },
+  {
+   "dur": 3.54,
+   "real": false
+  },
+  {
+   "dur": 3.54,
+   "real": false
+  },
+  {
+   "dur": 2.1,
+   "real": false
+  },
+  {
+   "dur": 1.74,
+   "real": false
+  },
+  {
+   "dur": 2.82,
+   "real": false
+  },
+  {
+   "dur": 2.1,
+   "real": false
+  }
+ ],
+ "J5": [
+  {
+   "dur": 2.82,
+   "real": false
+  }
+ ],
+ "N11": [
+  {
+   "dur": 2.46,
+   "real": false
+  },
+  {
+   "dur": 2.1,
+   "real": false
+  },
+  {
+   "dur": 3.54,
+   "real": false
+  }
+ ],
+ "S3": [
+  {
+   "dur": 2.82,
+   "real": false
+  }
+ ],
+ "N12": [
+  {
+   "dur": 3.54,
+   "real": false
+  },
+  {
+   "dur": 3.18,
+   "real": false
+  },
+  {
+   "dur": 1.74,
+   "real": false
+  },
+  {
+   "dur": 3.9,
+   "real": false
+  }
+ ],
+ "S4": [
+  {
+   "dur": 2.82,
+   "real": false
+  }
+ ],
+ "N13": [
+  {
+   "dur": 1.74,
+   "real": false
+  }
+ ],
  "N6": [
   {
    "dur": 1.48,

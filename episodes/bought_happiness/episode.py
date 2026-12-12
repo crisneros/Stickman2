@@ -4,7 +4,7 @@ python3 vo_build.py                       # cut recorded chunks into line clips 
 python3 episode.py qc | thumb | stills t.. | (full)
 Full render writes the picture, builds vo/vo_track.wav from the line clips and muxes both.
 """
-import os, sys, random, json, subprocess
+import os, sys, random, json, subprocess, re
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "..", ".claude", "skills", "flat-drama-cartoons", "scripts"))
 from engine import *
@@ -37,7 +37,7 @@ LINES_META = json.load(open(os.path.join(HERE, "vo", "lines.json")))
 BY_KEY = {}          # shot key -> [(chunk, idx, speaker, text, dur)]
 for cid, spk, lines in CHUNKS:
     for i, (key, text) in enumerate(lines):
-        clean = " ".join(w for w in text.split() if not (w.startswith("[") and w.endswith("]"))).strip()
+        clean = " ".join(re.sub(r"\[[^\]]*\]", " ", text).split())
         BY_KEY.setdefault(key, []).append((cid, i, spk, clean, LINES_META[cid][i]["dur"]))
 
 GAP = 0.32
@@ -91,12 +91,14 @@ def make_pile(seed=2, n=150):
 PILE = make_pile()
 
 
-def pile(c, n):
-    for bx, by, bw, bh, base in sorted(PILE[:int(n)], key=lambda b: (b[4], -b[1])):
+def pile(c, n, avoid=None):
+    """First n boxes of the pile; avoid=(x0, x1) leaves that stretch clear (e.g. the couch)."""
+    boxes = [b for b in PILE[:int(n)] if not (avoid and avoid[0] < b[0] < avoid[1])]
+    for bx, by, bw, bh, base in sorted(boxes, key=lambda b: (b[4], -b[1])):
         box(c, bx, by, bw, bh)
 
 
-def apartment(c, t, stuff=True, tv_on=True, pc=True, boxes=0):
+def apartment(c, t, stuff=True, tv_on=True, pc=True, boxes=0, avoid=None):
     living_room(c, t)
     if stuff:
         outline_fill(c, lambda: c.rectangle(1200, 770, 460, 110), (0.25, 0.17, 0.12), 3)
@@ -104,7 +106,7 @@ def apartment(c, t, stuff=True, tv_on=True, pc=True, boxes=0):
         sneaker(c, 330, FLOOR + 30, 0.9); sneaker(c, 470, FLOOR + 40, 0.9, (0.2, 0.6, 0.9))
         shirt(c, 560, 735, 0.9, (0.15, 0.15, 0.18))
         if pc: gaming_pc(c, 1760, FLOOR + 10, 1.0, t)
-    if boxes: pile(c, boxes)
+    if boxes: pile(c, boxes, avoid)
 
 
 def shadow(c, x, y, s, t, expr=GRIN, alpha=1.0, pose="idle", look=(0.4, 0.0), talking=False):
@@ -655,12 +657,241 @@ def o_moral(c, t):
 
 # ------------------------------------------------------------------ edit decision list
 # (key, scene, extra overlay, layout kwargs, camera kwargs, bubbles {speaker: (x, y, tail)}, captions on?)
+# ------------------------------------------------------------------ middle act: the shadow takes over
+SLEEP = dict(lid=0.92, brow=(2, -2), mouth="line")
+NIGHT = (0.02, 0.02, 0.07)
+
+
+def night(c, a=0.55):
+    c.set_source_rgba(*NIGHT, a); c.paint()
+
+
+def zzz(c, t, x, y):
+    c.select_font_face(TITLE_FONT, 0, 0)
+    for k in range(3):
+        p = (t * 0.45 + k / 3) % 1
+        c.set_font_size(34 + 26 * p); c.move_to(x + 40 * p + k * 6, y - 150 * p)
+        c.set_source_rgba(0.85, 0.88, 1.0, 0.8 * (1 - p) * min(1, p * 5)); c.show_text("Z")
+
+
+def sleeper(c, t, expr=SLEEP, look=(0.2, 0.3), sweat=False):
+    """Jay asleep sitting on the couch (rough look: this is weeks in)."""
+    character(c, JAY_ROUGH, 560, 800, 0.82, t, expr, "crossed", look=look, seated=True, sweat=sweat, blinks=[])
+
+
+def cabinet(c, x, t, drawer=0.0, glow=0.0, clock=True):
+    """Bedside cabinet with a drawer (0 shut .. 1 open) that can glow from inside; red 3:00 clock on top."""
+    if glow > 0:
+        _glow(c, x, FLOOR - 150, 380, (0.55, 0.75, 1.0), 0.45 * glow)
+    outline_fill(c, lambda: c.rectangle(x - 110, FLOOR - 250, 220, 250), (0.30, 0.21, 0.15), 4)
+    dx = 70 * drawer
+    if glow > 0:
+        c.rectangle(x - 95, FLOOR - 200, 190, 70); c.set_source_rgba(0.75, 0.88, 1.0, glow); c.fill()
+    outline_fill(c, lambda: c.rectangle(x - 95 + dx * 0.3, FLOOR - 205 + dx * 0.4, 190 + dx * 0.4, 80), (0.38, 0.27, 0.19), 4)
+    c.arc(x + dx * 0.5, FLOOR - 165 + dx * 0.4, 9, 0, 2 * math.pi); c.set_source_rgb(0.85, 0.70, 0.35); c.fill()
+    if clock:
+        outline_fill(c, lambda: rrect(c, x - 70, FLOOR - 320, 140, 70, 12), (0.08, 0.08, 0.10), 4)
+        screen_text(c, "3:00", 0, FLOOR - 270, 40, (1.0, 0.2, 0.2), center_in=(x - 70, 140))
+
+
+def s_night_tall(c, t):
+    apartment(c, t, boxes=38, tv_on=False, avoid=(150, 930))
+    night(c)
+    sleeper(c, t); zzz(c, t, 640, 380)
+    s = lerp(1.15, 1.72, ease(t / D["night_tall"]))
+    shadow(c, 1180, FLOOR + (s - 1.15) * 640, s, t, look=(-0.6, 0.4))
+
+
+def s_takes_phone(c, t):
+    apartment(c, t, boxes=38, tv_on=False, avoid=(150, 930))
+    night(c, 0.62)
+    sleeper(c, t); zzz(c, t, 640, 380)
+    up = t > 1.0
+    shadow(c, 1080, FLOOR + 230, 1.6, t, look=(0, 0.6) if up else (-0.7, 0.5), pose="phone" if up else "idle")
+    if up:
+        _glow(c, 1150, 330, 300, (0.55, 0.75, 1.0), 0.4 * ease((t - 1.0) / 0.4))
+        # the phone itself in the shadow's hand
+        ghost(c, 1.0, lambda: character(c, SHADOW, 1080, FLOOR + 230, 1.6, t, GRIN, "phone", look=(0, 0.6), prop="phone"))
+    else:
+        outline_fill(c, lambda: rrect(c, 700, 735, 70, 36, 8), (0.1, 0.1, 0.12), 3)
+
+
+def s_shadow_taps(c, t):
+    a = L("shadow_taps", 1)[0]; b = L("shadow_taps", 1)[1]
+    taps = [a + (b - a) * k / 3 for k in range(3)]
+    i = sum(t > x + 0.25 for x in taps) % 4
+    pressed = max([max(0, 1 - abs(t - x) / 0.22) for x in taps] + [0])
+    phone_closeup(c, t, shop_screen((i + 1) % 4, pressed, t), skin=SHADOW["skin"], sleeve=SHADOW["top"], bg=(0.10, 0.03, 0.06))
+
+
+def s_morning_box(c, t):
+    hallway(c, t)
+    character(c, JAY_ROUGH, 900, FLOOR + 40, 1.0, t, expr_track(t, [(0, "neutral"), (L("morning_box", 1)[0], "confused")]),
+              "beg", look=(0.2, 0.6))
+    box(c, 900, FLOOR - 60, 240, 160)
+    c.save(); c.translate(900, FLOOR - 110); c.rotate(-0.05)
+    c.rectangle(-70, -22, 140, 44); c.set_source_rgb(0.97, 0.97, 0.95); c.fill()
+    screen_text(c, "CARTLY", -55, 12, 30, PURPLE); c.restore()
+
+
+ORDERS = [("2:47 AM", "Karaoke Machine", "$389.00"), ("3:12 AM", "Massage Chair", "$1,150.00"),
+          ("3:58 AM", "Socks, 40-pack", "$96.00")]
+
+
+def history_screen(t, t_rows, t_flag):
+    def f(c, x, y, w, h):
+        header(c, x, y, w, "Your orders", (0.12, 0.12, 0.16))
+        for k, (tm, name, price) in enumerate(ORDERS):
+            a = ease((t - t_rows[k]) / 0.3)
+            if a <= 0: continue
+            ry = y + 160 + k * 220 + (1 - a) * 40
+            rrect(c, x + 26, ry, w - 52, 190, 20); c.set_source_rgba(0.92, 0.93, 0.96, a); c.fill()
+            screen_text(c, name, x + 50, ry + 62, 32)
+            screen_text(c, price, x + 50, ry + 108, 30, (0.35, 0.35, 0.4), False)
+            flag = ease((t - t_flag) / 0.3)
+            col = (0.85 * flag + 0.4 * (1 - flag), 0.12 * flag + 0.4 * (1 - flag), 0.15 * flag + 0.44 * (1 - flag))
+            screen_text(c, "Ordered " + tm, x + 50, ry + 158, 28, col)
+        if t > t_flag:
+            a = ease((t - t_flag) / 0.35)
+            rrect(c, x + 40, y + 830, w - 80, 70, 35); c.set_source_rgba(0.85, 0.12, 0.15, a); c.fill()
+            screen_text(c, "You were asleep", 0, y + 876, 30, (1, 1, 1), center_in=(x, w))
+    return f
+
+
+def s_history(c, t):
+    a, b = L("history", 1)
+    rows = [a + (b - a) * k / 3 for k in range(3)]
+    phone(c, t, history_screen(t, rows, L("history", 2)[0]), bg=(0.10, 0.08, 0.14))
+
+
+def s_excuse(c, t):
+    apartment(c, t, boxes=45)
+    character(c, JAY_ROUGH, 1180, 1460, 1.5, t, dict(EXPR["smile"], brow=(14, -4)), "shrug", look=(-0.2, 0),
+              talking=talk("excuse", "J", t), sweat=True)
+
+
+def s_excuse_grin(c, t):
+    apartment(c, t, boxes=45)
+    shadow(c, 760, 1520, 1.62, t, alpha=ease(t / 0.8), look=(0.6, 0.1))
+    character(c, JAY_ROUGH, 1200, 1460, 1.5, t, dict(EXPR["smile"], brow=(14, -4)), "idle", look=(0.3, 0), sweat=True)
+
+
+APPS = [((0.20, 0.55, 0.95), "Mail"), ((0.25, 0.75, 0.40), "Maps"), ((0.95, 0.55, 0.15), "Photos"),
+        ((0.90, 0.25, 0.30), "Music"), (PURPLE, "Pay in 4"), ((0.30, 0.30, 0.35), "Settings"),
+        ((0.15, 0.65, 0.70), "Notes"), ((0.95, 0.80, 0.20), "Weather"), ((0.55, 0.35, 0.85), "Games")]
+
+
+def home_screen(t, gone=None, back=None):
+    """Phone home screen. gone: time the Pay-in-4 icon wiggles away; back: time it pops back (with a glow)."""
+    def f(c, x, y, w, h):
+        g = cairo.LinearGradient(0, y, 0, y + h); g.add_color_stop_rgb(0, 0.18, 0.20, 0.38); g.add_color_stop_rgb(1, 0.38, 0.22, 0.40)
+        c.rectangle(x, y, w, h); c.set_source(g); c.fill()
+        screen_text(c, "7:02", 0, y + 150, 90, (1, 1, 1), center_in=(x, w))
+        for k, (col, name) in enumerate(APPS):
+            cx = x + 80 + (k % 3) * ((w - 160) / 2); cy = y + 300 + (k // 3) * 190
+            s = 1.0
+            if name == "Pay in 4":
+                if gone is not None and t > gone - 0.8:
+                    s = 0 if t > gone else 1.0
+                    if t <= gone: c.save(); c.translate(cx, cy); c.rotate(math.sin(t * 30) * 0.12); c.translate(-cx, -cy)
+                if back is not None:
+                    s = max(back_out((t - back) / 0.4), 0) if t > back else 0
+                    if s > 0: _glow(c, cx, cy, 160, (0.75, 0.55, 1.0), 0.5 * (0.6 + 0.4 * math.sin(t * 6)))
+            if s > 0.001:
+                c.save(); c.translate(cx, cy); c.scale(s, s)
+                rrect(c, -55, -55, 110, 110, 28); c.set_source_rgb(*col); c.fill()
+                if name == "Pay in 4":
+                    screen_text(c, "4", -16, 22, 62, (1, 1, 1))
+                c.restore()
+                screen_text(c, name, 0, cy + 92, 22, (1, 1, 1), False, center_in=(cx - 80, 160))
+            if name == "Pay in 4" and gone is not None and gone - 0.8 < t <= gone: c.restore()
+            if name == "Pay in 4" and gone is not None and gone - 0.8 < t <= gone + 0.05:
+                c.arc(cx - 50, cy - 50, 20, 0, 2 * math.pi); c.set_source_rgb(0.2, 0.2, 0.22); c.fill()
+                c.set_source_rgb(1, 1, 1); c.set_line_width(5)
+                c.move_to(cx - 58, cy - 58); c.line_to(cx - 42, cy - 42); c.move_to(cx - 42, cy - 58); c.line_to(cx - 58, cy - 42); c.stroke()
+    return f
+
+
+def s_delete(c, t): phone(c, t, home_screen(t, gone=L("delete", 0)[1] - 0.1))
+def o_delete(c, t):
+    toast(c, t, L("delete", 0)[1], D["delete"] - 0.3, "App removed", "Pay in 4 was deleted", accent=(0.3, 0.3, 0.35), icon="x")
+
+
+def s_back(c, t): phone(c, t, home_screen(t, back=L("back", 0)[0] + 1.0), bg=(0.10, 0.06, 0.14))
+
+
+def s_back_s(c, t):
+    apartment(c, t, boxes=48)
+    shadow(c, 820, 1520, 1.62, t, look=(0.6, 0.1), talking=talk("back_s", "S", t))
+    character(c, JAY_ROUGH, 1200, 1460, 1.5, t, "unimpressed", "phone", look=(0, 0.6), prop="phone")
+    _glow(c, 1240, 820, 260, (0.55, 0.75, 1.0), 0.3)
+
+
+def s_drawer(c, t):
+    apartment(c, t, boxes=50, tv_on=False, avoid=(150, 930))
+    night(c, 0.45)
+    k = ease((t - 1.0) / 0.8)
+    cabinet(c, 1060, t, drawer=1 - k, clock=False)
+    character(c, JAY_ROUGH, 1300, FLOOR, 1.0, t, "angry", "beg" if t < 2.2 else "crossed", look=(-0.8, 0.5))
+    if t < 1.4:
+        outline_fill(c, lambda: rrect(c, 1030, FLOOR - 205 - 40 * (1 - k), 60, 30, 6), (0.1, 0.1, 0.12), 3)
+
+
+def s_buzz3am(c, t):
+    apartment(c, t, boxes=50, tv_on=False, avoid=(150, 930))
+    night(c, 0.72)
+    a = L("buzz3am", 0)[0] + 1.2
+    on = t > a
+    sleeper(c, t, expr="scared" if t > a + 0.6 else SLEEP, look=(0.8, 0.3), sweat=t > a + 0.6)
+    if not t > a + 0.6: zzz(c, t, 640, 380)
+    bz = math.sin(t * 70) * 5 if on else 0
+    c.save(); c.translate(bz, 0); cabinet(c, 1060, t, glow=(0.5 + 0.5 * math.sin(t * 9)) if on else 0); c.restore()
+    if on:
+        c.select_font_face(TITLE_FONT, 0, 0); c.set_font_size(54)
+        for k in range(2):
+            p = ((t - a) * 1.4 + k * 0.5) % 1
+            c.move_to(1180 + 60 * p, FLOOR - 230 - 90 * p); c.set_source_rgba(0.75, 0.88, 1.0, 1 - p); c.show_text("BZZT")
+
+
+def s_glow(c, t):
+    apartment(c, t, boxes=50, tv_on=False, avoid=(150, 930))
+    night(c, 0.78)
+    cabinet(c, 1500, t, drawer=1.0, glow=0.5)
+    sleeper(c, t, expr="scared", look=(0.8, 0.0), sweat=True)
+    k = ease((t - L("glow", 1)[0]) / 1.2)
+    shadow(c, 1130, FLOOR + 200, 1.5, t, look=(0, 0.6), pose="phone", alpha=k)
+    if k > 0:
+        ghost(c, k, lambda: character(c, SHADOW, 1130, FLOOR + 200, 1.5, t, GRIN, "phone", look=(0, 0.6), prop="phone"))
+        _glow(c, 1190, 400, 280, (0.55, 0.75, 1.0), 0.45 * k)
+
+
+def s_charge(c, t):
+    apartment(c, t, boxes=50, tv_on=False, avoid=(150, 930))
+    night(c, 0.7)
+    shadow(c, 760, 1500, 1.85, t, expr=GRIN, look=(0.5, 0.6), talking=talk("charge", "S", t), pose="phone")
+    ghost(c, 1.0, lambda: character(c, SHADOW, 760, 1500, 1.85, t, GRIN, "phone", look=(0.5, 0.6), prop="phone",
+                                    talking=talk("charge", "S", t)))
+    _glow(c, 860, 560, 340, (0.55, 0.75, 1.0), 0.35)
+    character(c, JAY_ROUGH, 1250, FLOOR + 40, 1.0, t, "scared", "beg", look=(-0.6, -0.6), seated=True, sweat=True)
+
+
+def s_gives_up(c, t):
+    apartment(c, t, boxes=55)
+    night(c, 0.3)
+    shadow(c, 760, 1520, 1.7, t, look=(0.6, 0.3))
+    character(c, JAY_ROUGH, 1200, 1460, 1.5, t, "tired", "phone", look=(0, 0.6), prop="phone")
+    _glow(c, 1240, 820, 260, (0.55, 0.75, 1.0), 0.35)
+
+
 BUB_SMILES = {"J": (1020, 260, (860, 590))}
 BUB_SHADOW_CLOSE = {"S": (50, 70, (760, 560))}
 BUB_SHADOW_GROW = {"S": (50, 70, (790, 300))}
 BUB_ANGRY = {"J": (1180, 230, (1000, 600))}
 BUB_CALL = {"J": (1130, 230, (1000, 420))}
 BUB_MARCUS = {"M": (1180, 230, (1010, 600))}
+BUB_EXCUSE = {"J": (380, 160, (1080, 600))}
+BUB_BACK_S = {"S": (50, 70, (760, 560))}
+BUB_CHARGE = {"S": (1100, 90, (900, 450))}
 
 EDL = [
     ("title", s_title, o_title, dict(min_dur=4.5), dict(zoom=(1.0, 1.04)), None),
@@ -684,6 +915,21 @@ EDL = [
     ("buzz", s_buzz, o_buzz, {}, dict(zoom=(1.0, 1.04)), None),
     ("ignore", s_ignore, o_ignore, {}, dict(focus=(1000, 450)), None),
     ("grows", s_grows, None, {}, {}, BUB_SHADOW_GROW),
+    ("night_tall", s_night_tall, None, dict(lead=0.6), dict(zoom=(1.0, 1.05)), None),
+    ("takes_phone", s_takes_phone, None, dict(tail=0.8), dict(focus=(1000, 450)), None),
+    ("shadow_taps", s_shadow_taps, None, {}, dict(zoom=(1.0, 1.06)), None),
+    ("morning_box", s_morning_box, None, {}, dict(zoom=(1.0, 1.05)), None),
+    ("history", s_history, None, dict(tail=0.9), dict(zoom=(1.0, 1.05)), None),
+    ("excuse", s_excuse, None, {}, {}, BUB_EXCUSE),
+    ("excuse_grin", s_excuse_grin, None, dict(lead=0.6, tail=0.9), {}, None),
+    ("delete", s_delete, o_delete, dict(tail=1.0), dict(zoom=(1.0, 1.04)), None),
+    ("back", s_back, None, dict(tail=0.8), dict(zoom=(1.0, 1.05)), None),
+    ("back_s", s_back_s, None, {}, {}, BUB_BACK_S),
+    ("drawer", s_drawer, None, dict(min_dur=3.2), dict(focus=(1150, 500)), None),
+    ("buzz3am", s_buzz3am, None, dict(tail=1.0), dict(zoom=(1.0, 1.06)), None),
+    ("glow", s_glow, None, dict(tail=0.8), dict(zoom=(1.0, 1.08), focus=(1000, 500)), None),
+    ("charge", s_charge, None, dict(tail=0.8), dict(zoom=(1.0, 1.06)), BUB_CHARGE),
+    ("gives_up", s_gives_up, None, dict(tail=0.8), dict(zoom=(1.0, 1.05)), None),
     ("buy_more", s_buy_more, None, dict(min_dur=3.0), dict(zoom=(1.0, 1.04)), None),
     ("surrounded", s_surrounded, None, {}, dict(zoom=(1.0, 1.08)), None),
     ("bank", s_bank, None, {}, dict(zoom=(1.0, 1.05)), None),
