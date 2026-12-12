@@ -1,38 +1,68 @@
-"""THE MAN WHO BOUGHT HAPPINESS: flat-drama-cartoons episode.
+"""THE MAN WHO BOUGHT HAPPINESS: flat-drama-cartoons episode, timed to the voiceover.
 
+python3 vo_build.py                       # cut recorded chunks into line clips (vo/lines.json)
 python3 episode.py qc | thumb | stills t.. | (full)
+Full render writes the picture, builds vo/vo_track.wav from the line clips and muxes both.
 """
-import os, sys, random
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", ".claude", "skills",
-                                "flat-drama-cartoons", "scripts"))
+import os, sys, random, json, subprocess
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(HERE, "..", "..", ".claude", "skills", "flat-drama-cartoons", "scripts"))
 from engine import *
 from engine import _glow
+import numpy as np
+from vo_script import CHUNKS
 
 # ------------------------------------------------------------------ cast
 JAY = make_char("Jay", skin=SKIN["brown"], hair=HAIR["black"], hairstyle="short", top=COL["teal"],
                 outfit="hoodie", pants=COL["charcoal"])
 JAY_ROUGH = dict(JAY, stubble=True)          # after things fall apart
 SHADOW = shadow_clone(JAY)
+MARCUS = make_char("Marcus", skin=SKIN["dark"], hair=HAIR["black"], hairstyle="bald", top=COL["red"],
+                   outfit="tshirt", stubble=True, build=1.12)
+PRIYA = make_char("Priya", skin=SKIN["tan"], hair=HAIR["black"], hairstyle="bun", top=COL["purple"], outfit="cardigan")
+THEO = make_char("Theo", skin=SKIN["pale"], hair=HAIR["blonde"], hairstyle="spiky", top=COL["green"], outfit="hoodie")
 GRIN = dict(lid=0.30, brow=(-4, 12), mouth="grin")
 STERN = dict(lid=0.25, brow=(-14, 6), mouth="line")
 CALM = dict(lid=0.32, brow=(2, 0), mouth="line")
-GREEN, PURPLE, YELLOW = (0.13, 0.62, 0.32), (0.45, 0.25, 0.95), (1.0, 0.86, 0.25)
+LAUGH = dict(lid=0.55, brow=(10, 6), mouth="grin")
+GREEN, PURPLE, YELLOW, BLUE = (0.13, 0.62, 0.32), (0.45, 0.25, 0.95), (1.0, 0.86, 0.25), (0.15, 0.48, 0.98)
 
 ITEMS = [("tv", "65\" 4K Smart TV", "$1,299.00", "$324.75"),
          ("sneakers", "Limited Run Sneakers", "$389.00", "$97.25"),
          ("pc", "RGB Gaming PC", "$2,199.00", "$549.75"),
          ("clothes", "Designer Jacket", "$899.00", "$224.75")]
 
+# ------------------------------------------------------------------ voiceover timeline
+LINES_META = json.load(open(os.path.join(HERE, "vo", "lines.json")))
+BY_KEY = {}          # shot key -> [(chunk, idx, speaker, text, dur)]
+for cid, spk, lines in CHUNKS:
+    for i, (key, text) in enumerate(lines):
+        clean = " ".join(w for w in text.split() if not (w.startswith("[") and w.endswith("]"))).strip()
+        BY_KEY.setdefault(key, []).append((cid, i, spk, clean, LINES_META[cid][i]["dur"]))
+
+GAP = 0.32
+TL = {}              # key -> [(start, end, speaker, text, chunk, idx)] in shot-local seconds
+D = {}               # key -> shot duration
+
+
+def layout(key, lead=0.35, tail=0.55, min_dur=1.6):
+    t, out = lead, []
+    for cid, i, spk, text, dur in BY_KEY.get(key, []):
+        out.append((t, t + dur, spk, text, cid, i)); t += dur + GAP
+    TL[key] = out
+    D[key] = max(min_dur, (t - GAP if out else 0) + tail)
+    return D[key]
+
+
+def L(key, n):        # (start, end) of the n-th line of a shot
+    s = TL[key][n]; return s[0], s[1]
+
+
+def talk(key, spk, t):
+    return any(a <= t <= b and s == spk for a, b, s, *_ in TL[key])
+
 
 # ------------------------------------------------------------------ helpers
-def caps(*lines):
-    return lambda c, t: [caption(c, t, a, b, txt) for a, b, txt in lines]
-
-
-def both(*fns):
-    return lambda c, t: [f(c, t) for f in fns]
-
-
 def center_words(c, t, words, y, size, t0):
     c.select_font_face(TITLE_FONT, 0, 0); c.set_font_size(size)
     tw = sum(c.text_extents(w).x_advance for w, _ in words) + size * 0.18 * (len(words) - 1)
@@ -86,13 +116,31 @@ def shadow(c, x, y, s, t, expr=GRIN, alpha=1.0, pose="idle", look=(0.4, 0.0), ta
 
 
 def peanuts(c, t, x, y):
-    rnd = random.Random(int(t / 1.2))
-    k = (t % 1.2) / 1.2
+    rnd = random.Random(int(t / 1.2)); k = (t % 1.2) / 1.2
     for _ in range(16):
         vx, vy = rnd.uniform(-260, 260), rnd.uniform(-520, -300)
         px, py = x + vx * k, y + vy * k + 700 * k * k
         c.save(); c.translate(px, py); c.rotate(k * 6 + vx)
         ellipse(c, 0, 0, 13, 7); c.set_source_rgba(0.97, 0.95, 0.88, 1 - k); c.fill(); c.restore()
+
+
+def plant(c, x, y):
+    for a in (-0.7, -0.3, 0.1, 0.5, 0.85):
+        c.save(); c.translate(x, y - 60); c.rotate(a)
+        outline_fill(c, lambda: ellipse(c, 0, -45, 16, 45), (0.30, 0.58, 0.32), 3); c.restore()
+    outline_fill(c, lambda: (c.move_to(x - 38, y - 70), c.line_to(x + 38, y - 70), c.line_to(x + 28, y), c.line_to(x - 28, y), c.close_path()),
+                 (0.78, 0.42, 0.28), 3)
+
+
+def pan(c, x, y, t):
+    outline_fill(c, lambda: (c.move_to(x - 90, y - 40), c.line_to(x + 90, y - 40), c.line_to(x + 75, y), c.line_to(x - 75, y), c.close_path()),
+                 (0.20, 0.20, 0.22), 3)
+    c.move_to(x + 85, y - 30); c.line_to(x + 200, y - 50); c.set_source_rgb(*LINE); c.set_line_width(14); c.set_line_cap(1); c.stroke()
+    for k in range(3):
+        ph = (t * 0.7 + k / 3) % 1
+        c.move_to(x - 40 + k * 40, y - 50 - ph * 80)
+        c.curve_to(x - 60 + k * 40, y - 70 - ph * 80, x - 20 + k * 40, y - 90 - ph * 80, x - 40 + k * 40, y - 110 - ph * 80)
+        c.set_source_rgba(1, 1, 1, 0.5 * (1 - ph)); c.set_line_width(6); c.stroke()
 
 
 # ------------------------------------------------------------------ phone screens
@@ -117,11 +165,11 @@ def shop_screen(i, pressed=0.0, t=0):
     return f
 
 
-def checkout_screen(t):
+def checkout_screen(t, t_pop):
     def f(c, x, y, w, h):
         header(c, x, y, w, "Checkout", (0.12, 0.12, 0.16))
         screen_text(c, "Order total  $4,786.00", 0, y + 180, 30, (0.35, 0.35, 0.4), False, center_in=(x, w))
-        s = back_out((t - 1.6) / 0.35)
+        s = back_out((t - t_pop) / 0.35)
         if s > 0.01:
             c.save(); c.translate(x + w / 2, y + 390); c.scale(s, s); c.translate(-x - w / 2, -y - 390)
             screen_text(c, "$0", 0, y + 450, 230, GREEN, font=TITLE_FONT, bold=False, center_in=(x, w))
@@ -168,6 +216,50 @@ def bank_screen(t):
     return f
 
 
+def debt_screen(t, t_count, t_total):
+    def f(c, x, y, w, h):
+        header(c, x, y, w, "PAY IN 4 · My plans", PURPLE)
+        k = ease((t - t_count) / 1.6)
+        n_plans = int(round(23 * ease((t - t_count) / 1.2)))
+        screen_text(c, "Active plans", 0, y + 185, 30, (0.4, 0.4, 0.45), False, center_in=(x, w))
+        screen_text(c, f"{n_plans}", 0, y + 290, 100, (0.15, 0.15, 0.2), font=TITLE_FONT, bold=False, center_in=(x, w))
+        screen_text(c, "Total owed", 0, y + 360, 30, (0.4, 0.4, 0.45), False, center_in=(x, w))
+        amt = 11400 * ease((t - t_total) / 1.4)
+        screen_text(c, f"${amt:,.2f}", 0, y + 455, 84, RED, font=TITLE_FONT, bold=False, center_in=(x, w))
+        rows = [("Smart TV", "OVERDUE"), ("Gaming PC", "OVERDUE"), ("Jacket", "Due in 2 days"), ("Sneakers", "OVERDUE"),
+                ("Headphones", "Due in 5 days"), ("Watch", "OVERDUE")]
+        for r, (name, st) in enumerate(rows):
+            yy = y + 540 + r * 58
+            screen_text(c, name, x + 36, yy, 25, (0.2, 0.2, 0.24), False)
+            screen_text(c, st, x + w - 190, yy, 23, RED if st == "OVERDUE" else (0.45, 0.45, 0.5), st == "OVERDUE")
+            c.rectangle(x + 30, yy + 18, w - 60, 1.5); c.set_source_rgb(0.88, 0.88, 0.9); c.fill()
+    return f
+
+
+def plans_screen(t, steps):
+    """steps = [(time, plans_left), ...]"""
+    def f(c, x, y, w, h):
+        header(c, x, y, w, "PAY IN 4 · My plans", PURPLE)
+        n, tk = 23, -9
+        for ts, v in steps:
+            if t >= ts: n, tk = v, ts
+        screen_text(c, "Active plans", 0, y + 200, 32, (0.4, 0.4, 0.45), False, center_in=(x, w))
+        s = max(0.001, back_out((t - tk) / 0.25)) if tk > -9 else 1
+        c.save(); c.translate(x + w / 2, y + 330); c.scale(s, s); c.translate(-x - w / 2, -y - 330)
+        screen_text(c, f"{n}", 0, y + 400, 220, GREEN if n == 0 else (0.15, 0.15, 0.2), font=TITLE_FONT, bold=False, center_in=(x, w))
+        c.restore()
+        rrect(c, x + 40, y + 470, w - 80, 26, 13); c.set_source_rgb(0.9, 0.9, 0.93); c.fill()
+        rrect(c, x + 40, y + 470, (w - 80) * (1 - n / 23), 26, 13); c.set_source_rgb(*GREEN); c.fill()
+        screen_text(c, f"{23 - n} of 23 paid off", 0, y + 545, 30, (0.35, 0.35, 0.4), center_in=(x, w))
+        if n == 0:
+            s2 = max(0.001, back_out((t - tk - 0.3) / 0.3))
+            c.save(); c.translate(x + w / 2, y + 700); c.rotate(-0.12); c.scale(s2, s2)
+            rrect(c, -180, -60, 360, 120, 18); c.set_source_rgb(*GREEN); c.set_line_width(10); c.stroke()
+            screen_text(c, "ALL PAID", 0, 32, 90, GREEN, font=TITLE_FONT, bold=False, center_in=(-180, 360))
+            c.restore()
+    return f
+
+
 def sold_screen(i, t):
     kind, name = ITEMS[i][0], ITEMS[i][1]
     price = ["$650", "$140", "$1,100", "$300"][i]
@@ -177,9 +269,9 @@ def sold_screen(i, t):
         product(c, kind, x + w / 2, y + 470, 1.0, t)
         screen_text(c, name, 0, y + 585, 34, center_in=(x, w))
         screen_text(c, price, 0, y + 650, 50, center_in=(x, w))
-        s = back_out((t - 0.45) / 0.25)
+        s = back_out((t - 0.3) / 0.25)
         if s > 0.01:
-            c.save(); c.translate(x + w / 2, y + 330); c.rotate(-0.18); c.scale(s * 1.0, s * 1.0)
+            c.save(); c.translate(x + w / 2, y + 330); c.rotate(-0.18); c.scale(s, s)
             rrect(c, -170, -70, 340, 140, 18); c.set_source_rgba(1, 1, 1, 0.85); c.fill_preserve()
             c.set_source_rgb(*RED); c.set_line_width(10); c.stroke()
             screen_text(c, "SOLD", 0, 48, 120, RED, font=TITLE_FONT, bold=False, center_in=(-170, 340))
@@ -187,9 +279,56 @@ def sold_screen(i, t):
     return f
 
 
-def ad_screen(t):
+def chat_screen(t, t_new=None, typed="", t_sent=None, highlight=0.0):
+    """Messages with Marcus. t_new: when his new message pops in. typed: Jay's reply being typed (sent at t_sent)."""
+    hist = [("M", "Basketball Sunday?"), ("J", "can't, busy"), ("M", "Movie tonight?"), ("J", "next time")]
+    def bubble_row(c, x, w, yy, who, text, s=1.0, hl=0.0):
+        c.select_font_face(TEXT_FONT, 0, 0); c.set_font_size(28)
+        tw = c.text_extents(text).x_advance; bw = tw + 44
+        bx = x + 24 if who == "M" else x + w - 24 - bw
+        c.save(); c.translate(bx + bw / 2, yy + 30); c.scale(s, s); c.translate(-bx - bw / 2, -yy - 30)
+        rrect(c, bx, yy, bw, 60, 26); c.set_source_rgb(*((0.90, 0.90, 0.93) if who == "M" else BLUE)); c.fill()
+        screen_text(c, text, bx + 22, yy + 40, 28, (0.1, 0.1, 0.12) if who == "M" else (1, 1, 1), False)
+        if hl > 0:
+            rrect(c, bx - 8, yy - 8, bw + 16, 76, 32); c.set_source_rgba(*RED, hl); c.set_line_width(6); c.stroke()
+        c.restore()
     def f(c, x, y, w, h):
-        on = ease((t - 0.25) / 0.3)
+        c.rectangle(x, y, w, 120); c.set_source_rgb(0.96, 0.96, 0.98); c.fill()
+        c.arc(x + w / 2, y + 52, 30, 0, 2 * math.pi); c.set_source_rgb(*MARCUS["top"]); c.fill()
+        screen_text(c, "M", 0, y + 64, 32, (1, 1, 1), center_in=(x + w / 2 - 30, 60))
+        screen_text(c, "Marcus", 0, y + 108, 22, (0.3, 0.3, 0.35), center_in=(x, w))
+        c.rectangle(x, y + 120, w, 2); c.set_source_rgb(0.85, 0.85, 0.88); c.fill()
+        yy = y + 150
+        for who, text in hist:
+            bubble_row(c, x, w, yy, who, text, hl=highlight if who == "J" else 0); yy += 80
+        if t_new is not None and t >= t_new:
+            bubble_row(c, x, w, yy, "M", "Yo! Game night Friday?", max(0.001, back_out((t - t_new) / 0.3))); yy += 80
+        if t_sent is not None and t >= t_sent:
+            bubble_row(c, x, w, yy, "J", typed, max(0.001, back_out((t - t_sent) / 0.3)))
+        # input bar
+        rrect(c, x + 20, y + h - 90, w - 40, 64, 32); c.set_source_rgb(0.93, 0.93, 0.95); c.fill()
+        if typed and (t_sent is None or t < t_sent):
+            n = int(len(typed) * clamp((t - (t_sent - 1.4)) / 1.2)) if t_sent else len(typed)
+            screen_text(c, typed[:max(0, n)] + ("|" if int(t * 3) % 2 else ""), x + 44, y + h - 47, 26, (0.1, 0.1, 0.12), False)
+    return f
+
+
+def savings_screen(t, dur):
+    def f(c, x, y, w, h):
+        header(c, x, y, w, "Savings", GREEN)
+        k = ease(t / max(dur - 0.4, 0.5))
+        screen_text(c, "Saved so far", 0, y + 190, 30, (0.4, 0.4, 0.45), False, center_in=(x, w))
+        screen_text(c, f"${int(40 + 320 * k):,}", 0, y + 320, 130, GREEN, font=TITLE_FONT, bold=False, center_in=(x, w))
+        screen_text(c, "+$40 this week", 0, y + 380, 30, GREEN, center_in=(x, w))
+        for b in range(9):
+            bh = 30 + b * 32 * clamp(k * 9 - b)
+            rrect(c, x + 40 + b * 44, y + 790 - bh, 32, bh, 6); c.set_source_rgb(*shade(GREEN, 0.8 + 0.03 * b)); c.fill()
+    return f
+
+
+def ad_screen(t, t_on):
+    def f(c, x, y, w, h):
+        on = ease((t - t_on) / 0.3)
         g = cairo.LinearGradient(0, y, 0, y + h)
         g.add_color_stop_rgb(0, 0.35, 0.12, 0.70); g.add_color_stop_rgb(1, 0.85, 0.20, 0.50)
         c.set_source(g); c.paint()
@@ -207,7 +346,7 @@ def phone(c, t, fn, buzz=0.0, bg=(0.07, 0.08, 0.12)):
     phone_closeup(c, t, fn, skin=JAY["skin"], sleeve=JAY["top"], bg=bg, buzz=buzz)
 
 
-# ------------------------------------------------------------------ shots
+# ------------------------------------------------------------------ scenes (t = shot-local seconds)
 def s_title(c, t):
     living_room(c, t)
     character(c, JAY, 1480, FLOOR, 1.0, t, "smile", "phone", look=(0, 0.6), prop="phone")
@@ -216,88 +355,116 @@ def o_title(c, t):
     title(c, t, [("BOUGHT", WHITE), ("HAPPINESS", RED)], x=80, y=430, size=170, t0=0.9)
 
 
+def s_intro_walk(c, t):
+    street_night(c, t)
+    x = lerp(240, 900, ease(t / (D["intro_walk"] - 0.6)))
+    character(c, JAY, x, FLOOR, 0.95, t, "tired", "idle", look=(0.4, 0), walk=t * 7 if t < D["intro_walk"] - 0.6 else None)
+
+
+def s_quiet_home(c, t):
+    living_room(c, t)
+    c.set_source_rgba(0.02, 0.03, 0.08, 0.45); c.paint()
+    phone_up = t > L("quiet_home", 1)[0] + 1.2
+    character(c, JAY, 980, FLOOR, 1.0, t, "tired", "phone" if phone_up else "idle", look=(0, 0.6) if phone_up else (-0.4, 0),
+              prop="phone" if phone_up else None)
+    if phone_up: _glow(c, 1010, 470, 260, (0.55, 0.75, 1.0), 0.35)
+
+
 def s_discover(c, t):
     living_room(c, t)
-    character(c, JAY, 980, FLOOR, 1.0, t, expr_track(t, [(0, "neutral"), (1.8, "smile")]), "phone",
+    c.set_source_rgba(0.02, 0.03, 0.08, 0.35); c.paint()
+    _glow(c, 1010, 470, 260, (0.55, 0.75, 1.0), 0.35)
+    character(c, JAY, 980, FLOOR, 1.0, t, expr_track(t, [(0, "tired"), (L("discover", 0)[1] - 1.0, "smile")]), "phone",
               look=(0, 0.6), prop="phone")
 
 
 def s_tapping(c, t):
     living_room(c, t)
-    k = abs(math.sin(t * 9)) if 0.6 < t < 4.0 else 0
+    k = abs(math.sin(t * 9)) if 0.6 < t < D["tapping"] - 0.3 else 0
     arms = pose_blend("phone", [POSES["phone"][0], ((88, -470), (130, -345), (40, -425))], k)
     character(c, JAY, 980, FLOOR, 1.0, t, "happy", arms, look=(0, 0.6), prop="phone")
 
 
 def shop_shot(i):
-    return lambda c, t: phone(c, t, shop_screen(i, clamp((t - 0.75) / 0.25) if t < 1.3 else 0, t))
+    return lambda c, t: phone(c, t, shop_screen(i, clamp((t - 0.6) / 0.25) if t < 1.15 else 0, t))
 
 
-def s_checkout(c, t): phone(c, t, checkout_screen(t))
+def s_checkout(c, t): phone(c, t, checkout_screen(t, L("checkout", 1)[0]))
 
 
 def s_smiles(c, t):
     living_room(c, t)
-    character(c, JAY, 760, 1460, 1.5, t, expr_track(t, [(0, "smile"), (1.4, "happy")]), "idle", look=(0.4, 0),
-              talking=1.5 < t < 3.0)
+    character(c, JAY, 760, 1460, 1.5, t, expr_track(t, [(0, "smile"), (L("smiles", 0)[1], "happy")]), "idle", look=(0.4, 0),
+              talking=talk("smiles", "J", t))
 
 
 def s_shadow_appears(c, t):
     living_room(c, t)
-    shadow(c, 860, FLOOR + 30, 1.18, t, alpha=ease((t - 0.6) / 1.6))
+    shadow(c, 860, FLOOR + 30, 1.18, t, alpha=ease((t - 0.5) / 1.6))
     character(c, JAY, 1180, FLOOR, 1.0, t, "smile", "phone", look=(0, 0.6), prop="phone")
 
 
 def s_whisper(c, t):
     living_room(c, t)
-    shadow(c, 820, 1520, 1.62, t, look=(0.6, 0.1), talking=1.5 < t < 4.6)
-    character(c, JAY, 1200, 1460, 1.5, t, "neutral" if t < 3.2 else "smile", "idle", look=(-0.3, 0))
+    shadow(c, 820, 1520, 1.62, t, look=(0.6, 0.1), talking=talk("whisper", "S", t))
+    character(c, JAY, 1200, 1460, 1.5, t, "neutral" if t < L("whisper", 1)[1] - 0.6 else "smile", "idle", look=(-0.3, 0))
 
 
 def s_agrees(c, t):
     living_room(c, t)
     shadow(c, 820, 1520, 1.62, t, look=(0.6, 0.1))
-    character(c, JAY, 1200, 1460 - abs(math.sin(t * 5)) * 10 * (t < 1.5), 1.5, t, "happy", "idle", look=(-0.3, 0.1))
+    character(c, JAY, 1200, 1460 - abs(math.sin(t * 5)) * 10 * (t < 1.4), 1.5, t, "happy", "idle", look=(-0.3, 0.1))
 
 
 def s_unbox(c, t):
     apartment(c, t, boxes=4)
-    character(c, JAY, 1000, FLOOR, 1.0, t, "happy", pose_track(t, [(0, "beg"), (1.0, "shrug"), (4.0, "beg"), (5.0, "shrug")]),
-              look=(0, 0.5))
+    character(c, JAY, 1000, FLOOR, 1.0, t, "happy",
+              pose_track(t, [(0, "beg"), (1.0, "shrug"), (4.0, "beg"), (5.0, "shrug"), (9.0, "beg"), (10.0, "shrug")]), look=(0, 0.5))
     box(c, 1000, FLOOR + 50, 260, 170, open_flaps=True)
     peanuts(c, t, 1000, FLOOR - 120)
 
 
+def s_marcus_text(c, t): phone(c, t, chat_screen(t, t_new=L("marcus_text", 1)[0] - 0.2),
+                               buzz=max(0, 1 - abs(t - L("marcus_text", 1)[0]) / 0.5))
+
+
+def s_reply(c, t):
+    ts = L("reply", 1)[1] + 0.1
+    hl = ease((t - L("reply", 2)[0]) / 0.4)
+    phone(c, t, chat_screen(t, t_new=-1, typed="Can't. Waiting on a delivery.", t_sent=ts, highlight=hl))
+
+
 def s_stacking(c, t):
-    apartment(c, t, boxes=lerp(6, 34, ease(t / 3.6)))
-    character(c, JAY, 1000, FLOOR, 1.0, t, expr_track(t, [(0, "smile"), (2.0, "confused")]), "idle",
+    apartment(c, t, boxes=lerp(6, 34, ease(t / D["stacking"])))
+    character(c, JAY, 1000, FLOOR, 1.0, t, expr_track(t, [(0, "smile"), (D["stacking"] * 0.5, "confused")]), "idle",
               look=((t * 0.5) % 1.4 - 0.7, -0.2))
 
 
-def s_buzz(c, t): phone(c, t, shop_screen(1, 0, t), buzz=1 - ease((t - 0.6) / 0.6) if t > 0.6 else 0)
+def s_buzz(c, t):
+    a = L("buzz", 0)[0]
+    phone(c, t, shop_screen(1, 0, t), buzz=max(0, 1 - (t - a) / 0.8) if t > a else 0)
 def o_buzz(c, t):
-    toast(c, t, 0.6, 2.7, "Payment due", "Pay in 4 · $324.75 due today", accent=PURPLE, out="swipe")
-    caption(c, t, 0.2, 2.5, "His phone buzzes. Payment due."); caption(c, t, 2.7, 4.8, "He swipes it away.")
+    toast(c, t, L("buzz", 0)[0] + 0.2, L("buzz", 2)[0] + 0.3, "Payment due", "Pay in 4 · $324.75 due today", accent=PURPLE, out="swipe")
 
 
 def s_ignore(c, t):
     apartment(c, t, boxes=34)
-    character(c, JAY, 1000, FLOOR, 1.0, t, "unimpressed", "phone", look=(0, 0.6) if t < 2.4 else (-0.7, 0), prop="phone")
+    away = t > L("ignore", 2)[0]
+    character(c, JAY, 1000, FLOOR, 1.0, t, "unimpressed", "phone", look=(-0.7, 0) if away else (0, 0.6), prop="phone")
 def o_ignore(c, t):
-    toast(c, t, 0.4, 3.8, "Payment failed", "Card declined · $649.50 overdue", accent=RED, icon="!")
-    caption(c, t, 0.2, 2.4, "Another notification. Payment failed."); caption(c, t, 2.5, 4.8, "He ignores that too.")
+    toast(c, t, L("ignore", 0)[0] + 0.2, D["ignore"] - 0.5, "Payment failed", "Card declined · $649.50 overdue", accent=RED, icon="!")
 
 
 def s_grows(c, t):
     apartment(c, t, boxes=38)
     s = lerp(1.2, 1.65, ease((t - 0.3) / 2.5))
-    shadow(c, 820, FLOOR + (s - 1.2) * 700, s, t, look=(0.6, 0.2), talking=1.7 < t < 4.8)
+    shadow(c, 820, FLOOR + (s - 1.2) * 700, s, t, look=(0.6, 0.2), talking=talk("grows", "S", t))
     character(c, JAY, 1200, FLOOR, 1.0, t, "smile", "phone", look=(0, 0.6), prop="phone")
 
 
 def s_buy_more(c, t):
-    i = int(t / 0.6) % 4
-    phone(c, t, order_screen(i, t % 0.6))
+    i = int(t / 0.7) % 4
+    phone(c, t, order_screen(i, t % 0.7))
 
 
 def s_surrounded(c, t):
@@ -308,12 +475,17 @@ def s_surrounded(c, t):
         box(c, bx + (k % 2) * 30, H + 30, 280, 200 + (k % 3) * 25)
 
 
-def s_bank(c, t): phone(c, t, bank_screen(t), buzz=max(0, 1 - t / 1.6) * (0.5 + 0.5 * math.sin(t * 20) > 0))
+def s_bank(c, t):
+    a = L("bank", 0)[0]
+    phone(c, t, bank_screen(t), buzz=max(0, 1 - (t - a) / 1.6) * (0.5 + 0.5 * math.sin(t * 20) > 0) if t > a else 0)
+
+
+def s_total(c, t): phone(c, t, debt_screen(t, L("total", 1)[0], L("total", 2)[0] - 0.3), bg=(0.12, 0.05, 0.08))
 
 
 def s_fridge(c, t):
     kitchen(c, t, fridge_open=True)
-    character(c, JAY_ROUGH, 1330, FLOOR, 1.0, t, expr_track(t, [(0, "neutral"), (2.4, "sad")]), "idle", look=(0.8, 0))
+    character(c, JAY_ROUGH, 1330, FLOOR, 1.0, t, expr_track(t, [(0, "neutral"), (L("fridge", 1)[0], "sad")]), "idle", look=(0.8, 0))
 
 
 def s_looks_around(c, t):
@@ -330,8 +502,8 @@ def s_over_him(c, t):
 
 def s_angry(c, t):
     apartment(c, t, boxes=70, tv_on=False)
-    character(c, JAY_ROUGH, 960, 1460, 1.5, t, expr_track(t, [(0, "angry"), (0.5, "furious")]),
-              pose_track(t, [(0, "idle"), (0.3, "fists")]), look=(0, 0))
+    character(c, JAY_ROUGH, 960, 1460, 1.5, t, expr_track(t, [(0, "angry"), (L("angry", 1)[0], "furious")]),
+              pose_track(t, [(0, "idle"), (L("angry", 1)[0], "fists")]), look=(0, 0), talking=talk("angry", "J", t))
 
 
 def s_start_selling(c, t):
@@ -343,15 +515,22 @@ def sold_shot(i): return lambda c, t: phone(c, t, sold_screen(i, t))
 
 
 def s_empties(c, t):
-    k = ease(t / 4.4)
+    k = ease(t / D["empties"])
     apartment(c, t, stuff=k < 0.75, tv_on=True if k < 0.35 else None, pc=k < 0.55, boxes=lerp(70, 0, k))
     character(c, JAY_ROUGH, 960, FLOOR, 1.0, t, "tired", "idle", look=(math.sin(t) * 0.5, 0))
 
 
-def bare(c, t, dawn=0.0):
+def s_plans(c, t):
+    a, b = L("plans", 1)
+    q = (b - a) / 4
+    phone(c, t, plans_screen(t, [(a, 23), (a + q, 15), (a + 2 * q, 8), (a + 3 * q, 0)]))
+
+
+def bare(c, t, dawn=0.0, extras=False):
     empty_room(c, t, dawn)
     mattress(c, 400, FLOOR + 20)
-    small_table(c, 1760, FLOOR + 10)
+    small_table(c, 1760, FLOOR + 10, mug=not extras)
+    if extras: plant(c, 1760, FLOOR - 155)
 
 
 def s_nothing_left(c, t):
@@ -375,14 +554,19 @@ def s_reflection(c, t):
     def refl():
         character(c, JAY_ROUGH, wx + ww * 0.6, wy + wh + 235, 0.75, t, CALM, "idle", look=(-0.6, 0), flip=True)
     c.save(); c.rectangle(wx, wy, ww, wh); c.clip(); ghost(c, 0.28, refl); c.restore()
-    character(c, JAY_ROUGH, 760, FLOOR, 1.0, t, expr_track(t, [(0, CALM), (3.2, "confused")]), "idle", look=(0.8, -0.1))
+    character(c, JAY_ROUGH, 760, FLOOR, 1.0, t, expr_track(t, [(0, CALM), (L("reflection", 1)[0], "confused")]), "idle",
+              look=(0.8, -0.1))
 
 
-def s_closeup(expr_keys):
-    def f(c, t):
-        bare(c, t)
-        character(c, JAY_ROUGH, 960, 2050, 2.4, t, expr_track(t, expr_keys), "idle", look=(0.15, 0.1))
-    return f
+def s_close1(c, t):
+    bare(c, t)
+    character(c, JAY_ROUGH, 960, 2050, 2.4, t, expr_track(t, [(0, CALM), (L("close1", 1)[0], "sad")]), "idle", look=(0.15, 0.1))
+
+
+def s_close2(c, t):
+    bare(c, t)
+    character(c, JAY_ROUGH, 960, 2050, 2.4, t, expr_track(t, [(0, "sad"), (L("close2", 1)[0], "tired"), (L("close2", 2)[0], "sad")]),
+              "idle", look=(0.15, 0.1))
 
 
 def s_floor(c, t):
@@ -391,95 +575,190 @@ def s_floor(c, t):
 
 
 def s_dawn(c, t):
-    d = ease(t / 6.0)
+    d = ease(t / D["dawn"])
     bare(c, t, 0.15 + 0.85 * d)
-    character(c, JAY_ROUGH, 960, FLOOR + 20, 1.0, t, CALM if t < 3.5 else "smile", "idle", seated=True, look=(0.5, -0.2))
+    character(c, JAY_ROUGH, 960, FLOOR + 20, 1.0, t, CALM if t < D["dawn"] * 0.6 else "smile", "idle", seated=True, look=(0.5, -0.2))
 
 
-def s_ad(c, t): phone(c, t, ad_screen(t), bg=(0.18, 0.13, 0.12))
+def s_call(c, t):
+    bare(c, t, 1.0)
+    on = t > L("call", 0)[1] - 0.3
+    character(c, JAY_ROUGH, 960, FLOOR + 20, 1.0, t, dict(EXPR["scared"], open=0.3) if on and not talk("call", "J", t) else "neutral",
+              "phone_ear" if on else "phone", look=(0.3, 0) if on else (0, 0.6), prop="phone", seated=True,
+              talking=talk("call", "J", t))
+
+
+def s_marcus_answer(c, t):
+    hallway(c, t)
+    character(c, MARCUS, 960, 1460, 1.5, t, LAUGH if not talk("marcus_answer", "M", t) else "happy", "phone_ear", look=(-0.2, 0),
+              talking=talk("marcus_answer", "M", t), prop="phone")
+
+
+def s_game(c, t):
+    living_room(c, t)
+    _glow(c, 1430, 600, 700, (0.95, 0.75, 0.45), 0.25)
+    outline_fill(c, lambda: c.rectangle(1200, 770, 460, 110), (0.25, 0.17, 0.12), 3)
+    tv(c, 1430, 770, 380, True, t * 3)
+    for k, (spec, x, look, ph) in enumerate([(PRIYA, 330, (0.4, 0), 0.0), (MARCUS, 640, (0.5, 0), 1.3),
+                                              (JAY, 980, (-0.3, 0), 0.7), (THEO, 1300, (-0.5, 0), 2.1)]):
+        bounce = abs(math.sin(t * 6 + ph)) * 10
+        laughing = (t * 0.7 + ph) % 2.2 < 1.4
+        character(c, spec, x, FLOOR - bounce * laughing, 0.95, t + ph, LAUGH if laughing else "happy",
+                  "shrug" if (spec is JAY and laughing) else ("hips" if k % 2 else "idle"), look=look)
+
+
+def s_cook(c, t):
+    kitchen(c, t, fridge_open=False)
+    character(c, JAY, 900, FLOOR, 1.0, t, "smile", "beg", look=(0.2, 0.5))
+    pan(c, 900, 618, t)
+
+
+def s_walk(c, t):
+    street_night(c, t, dawn=1.0)
+    x = lerp(300, 1250, t / D["walk"])
+    character(c, JAY, x, FLOOR, 0.95, t, "smile", "idle", look=(0.5, -0.1), walk=t * 7)
+
+
+def s_save(c, t): phone(c, t, savings_screen(t, D["save"]), bg=(0.10, 0.16, 0.12))
+
+
+def s_nobox(c, t):
+    bare(c, t, 1.0, extras=True)
+    character(c, JAY, 960, FLOOR + 20, 1.0, t, "smile", "idle", seated=True, look=(0.3, -0.1))
+
+
+def s_ad(c, t): phone(c, t, ad_screen(t, L("ad", 0)[0] + 0.8), bg=(0.18, 0.13, 0.12))
 
 
 def s_final(c, t):
-    bare(c, t, 1.0)
-    if t < 3.4:
-        expr, pose, prop, look = (CALM if t < 1.8 else "smile"), "phone", "phone", (0, 0.6)
+    bare(c, t, 1.0, extras=True)
+    t_smile, t_off = L("final", 1)[0], L("final", 2)[1] - 0.4
+    if t < t_off:
+        expr, pose, prop, look = (CALM if t < t_smile else "smile"), "phone", "phone", (0, 0.6)
     else:
-        expr, pose, prop, look = "smile", pose_track(t, [(3.4, "phone"), (3.9, "idle")]), "phone_off", (0.2, -0.1)
-    character(c, JAY_ROUGH, 960, FLOOR + 20, 1.0, t, expr, pose, look=look, prop=prop, seated=True)
+        expr, pose, prop, look = "smile", pose_track(t, [(t_off, "phone"), (t_off + 0.5, "idle")]), "phone_off", (0.2, -0.1)
+    character(c, JAY, 960, FLOOR + 20, 1.0, t, expr, pose, look=look, prop=prop, seated=True)
 
 
 def s_moral(c, t):
     c.set_source_rgb(0.06, 0.06, 0.09); c.paint()
     _glow(c, W / 2, H / 2, 900, (0.25, 0.20, 0.35), 0.5)
 def o_moral(c, t):
-    a = ease((t - 0.4) / 0.6)
+    a = ease((t - L("moral", 0)[0]) / 0.5)
     if a > 0:
         c.select_font_face(TEXT_FONT, 0, 1); c.set_font_size(54)
         txt = "You can buy almost anything in four payments."
         c.move_to((W - c.text_extents(txt).x_advance) / 2, 420); c.set_source_rgba(1, 1, 1, a); c.show_text(txt)
     center_words(c, t, [("BUT", WHITE), ("HAPPINESS", WHITE), ("ISN'T", RED), ("ONE", RED), ("OF", RED), ("THEM.", RED)],
-                 640, 120, 3.2)
+                 640, 120, L("moral", 1)[0])
 
 
-SHOTS = [
-    Shot(5.0, s_title, o_title, zoom=(1.0, 1.04)),
-    Shot(4.0, s_discover, caps((0.3, 3.8, "Jay discovers Buy Now, Pay in 4.")), focus=(980, 450)),
-    Shot(4.4, s_tapping, caps((0.2, 4.2, "Every time he sees something he wants, he clicks the button.")), focus=(980, 450)),
-    Shot(1.8, shop_shot(0), caps((0.1, 1.75, "A new TV.")), zoom=(1.0, 1.04)),
-    Shot(1.8, shop_shot(1), caps((0.1, 1.75, "Expensive sneakers.")), zoom=(1.0, 1.04)),
-    Shot(1.8, shop_shot(2), caps((0.1, 1.75, "A gaming PC.")), zoom=(1.0, 1.04)),
-    Shot(1.8, shop_shot(3), caps((0.1, 1.75, "Designer clothes.")), zoom=(1.0, 1.04)),
-    Shot(4.0, s_checkout, caps((0.2, 1.7, "Every checkout says the same thing."), (2.0, 3.9, "“$0 due today.”")), zoom=(1.0, 1.05)),
-    Shot(4.5, s_smiles, both(caps((0.2, 1.4, "Jay smiles.")),
-                             lambda c, t: bubble(c, t, 1.5, 4.3, "Why not? I deserve it.", 1020, 260, (860, 590)))),
-    Shot(6.0, s_shadow_appears, caps((0.2, 2.6, "Behind him, a dark shadow appears."),
-                                     (2.7, 5.9, "It looks exactly like him, except it has a permanent grin.")), focus=(1000, 400)),
-    Shot(5.5, s_whisper, both(caps((0.2, 1.5, "The shadow whispers:")),
-                              lambda c, t: bubble(c, t, 1.5, 5.2, "You've been working hard.\nYou deserve something nice.", 50, 70, (760, 560)))),
-    Shot(2.6, s_agrees, caps((0.2, 2.5, "Jay agrees."))),
-    Shot(8.0, s_unbox, caps((0.2, 2.6, "At first, his apartment feels amazing."), (2.7, 4.9, "New boxes arrive every day."),
-                            (5.0, 7.9, "He tears them open like a kid on Christmas morning.")), focus=(1000, 500)),
-    Shot(4.0, s_stacking, caps((0.2, 3.9, "But soon, the boxes start stacking up."))),
-    Shot(5.0, s_buzz, o_buzz, zoom=(1.0, 1.04)),
-    Shot(5.0, s_ignore, o_ignore, focus=(1000, 450)),
-    Shot(5.5, s_grows, both(caps((0.2, 1.7, "The shadow grows bigger.")),
-                            lambda c, t: bubble(c, t, 1.7, 5.3, "Don't worry about it.\nYou can pay later.", 50, 70, (790, 300)))),
-    Shot(3.0, s_buy_more, caps((0.2, 2.9, "Jay buys more.")), zoom=(1.0, 1.04)),
-    Shot(7.0, s_surrounded, caps((0.2, 3.2, "Until one morning, he wakes up surrounded by boxes."),
-                                 (3.3, 6.9, "His apartment is so full of stuff that he can barely walk.")), zoom=(1.0, 1.08)),
-    Shot(5.0, s_bank, caps((0.2, 1.8, "His phone rings."), (1.9, 4.9, "His bank account is empty.")), zoom=(1.0, 1.05)),
-    Shot(5.0, s_fridge, caps((0.2, 2.2, "He opens his fridge."), (2.6, 4.9, "Nothing.")), focus=(1500, 500)),
-    Shot(5.5, s_looks_around, caps((0.2, 5.3, "He looks around at thousands of dollars worth of things he barely uses."))),
-    Shot(6.0, s_over_him, caps((0.2, 2.8, "For the first time, the shadow isn't smiling."), (2.9, 5.9, "It's standing over him.")),
-         zoom=(1.0, 1.08), focus=(900, 500)),
-    Shot(3.0, s_angry, caps((0.2, 2.9, "Jay gets angry.")), zoom=(1.0, 1.1), shake=(0.4, 1.0, 12)),
-    Shot(3.0, s_start_selling, caps((0.2, 2.9, "He starts selling everything."))),
-    Shot(1.7, sold_shot(0), caps((0.1, 1.65, "The TV.")), zoom=(1.0, 1.04)),
-    Shot(1.7, sold_shot(1), caps((0.1, 1.65, "The shoes.")), zoom=(1.0, 1.04)),
-    Shot(1.7, sold_shot(2), caps((0.1, 1.65, "The gaming PC.")), zoom=(1.0, 1.04)),
-    Shot(1.7, sold_shot(3), caps((0.1, 1.65, "The clothes.")), zoom=(1.0, 1.04)),
-    Shot(5.0, s_empties, caps((0.2, 4.9, "One by one, the apartment empties.")), zoom=(1.06, 1.0)),
-    Shot(5.5, s_nothing_left, caps((0.2, 5.3, "Until there's nothing left but a mattress, a small table, and Jay."))),
-    Shot(3.5, s_sits, caps((0.2, 3.4, "He sits in the empty room."))),
-    Shot(8.0, s_silence, caps((0.2, 2.6, "And for the first time, there's no shadow."), (2.7, 4.2, "No notifications."),
-                              (4.3, 5.8, "No boxes."), (5.9, 7.9, "Just silence.")), zoom=(1.0, 1.12), focus=(960, 600)),
-    Shot(6.0, s_reflection, caps((0.2, 3.0, "Jay looks at his reflection in the window."), (3.1, 5.9, "He realizes something.")),
-         focus=(1100, 450)),
-    Shot(9.5, s_closeup([(0, CALM), (3.1, "sad")]),
-         caps((0.2, 3.0, "He wasn't buying things because he needed them."),
-              (3.1, 6.6, "He was buying them because every time he felt lonely, bored, or unhappy,"),
-              (6.7, 9.4, "buying something made him feel better.")), zoom=(1.0, 1.06)),
-    Shot(7.0, s_closeup([(0, "sad"), (2.3, "tired"), (4.6, "sad")]),
-         caps((0.2, 2.2, "For a few minutes."), (2.3, 4.5, "Then the feeling came back."), (4.6, 6.9, "And he needed something else.")),
-         zoom=(1.03, 1.09)),
-    Shot(7.5, s_floor, caps((0.2, 2.4, "Jay sits down on the floor."), (2.5, 4.6, "He doesn't buy anything."),
-                            (4.7, 7.4, "He just sits there.")), zoom=(1.0, 1.06), focus=(960, 650)),
-    Shot(6.5, s_dawn, caps((0.3, 6.3, "And slowly, he starts figuring out how to live without needing something new every day.")),
-         zoom=(1.0, 1.07)),
-    Shot(4.0, s_ad, None, zoom=(1.0, 1.06)),
-    Shot(5.5, s_final, None, zoom=(1.0, 1.1), focus=(960, 650)),
-    Shot(7.5, s_moral, o_moral, zoom=(1.0, 1.0), drift=0),
+# ------------------------------------------------------------------ edit decision list
+# (key, scene, extra overlay, layout kwargs, camera kwargs, bubbles {speaker: (x, y, tail)}, captions on?)
+BUB_SMILES = {"J": (1020, 260, (860, 590))}
+BUB_SHADOW_CLOSE = {"S": (50, 70, (760, 560))}
+BUB_SHADOW_GROW = {"S": (50, 70, (790, 300))}
+BUB_ANGRY = {"J": (1180, 230, (1000, 600))}
+BUB_CALL = {"J": (1130, 230, (1000, 420))}
+BUB_MARCUS = {"M": (1180, 230, (1010, 600))}
+
+EDL = [
+    ("title", s_title, o_title, dict(min_dur=4.5), dict(zoom=(1.0, 1.04)), None),
+    ("intro_walk", s_intro_walk, None, {}, dict(zoom=(1.0, 1.05)), None),
+    ("quiet_home", s_quiet_home, None, {}, dict(focus=(980, 450)), None),
+    ("discover", s_discover, None, {}, dict(focus=(980, 450)), None),
+    ("tapping", s_tapping, None, {}, dict(focus=(980, 450)), None),
+    ("shop0", shop_shot(0), None, dict(lead=0.15, tail=0.35), dict(zoom=(1.0, 1.04)), None),
+    ("shop1", shop_shot(1), None, dict(lead=0.15, tail=0.35), dict(zoom=(1.0, 1.04)), None),
+    ("shop2", shop_shot(2), None, dict(lead=0.15, tail=0.35), dict(zoom=(1.0, 1.04)), None),
+    ("shop3", shop_shot(3), None, dict(lead=0.15, tail=0.35), dict(zoom=(1.0, 1.04)), None),
+    ("checkout", s_checkout, None, {}, dict(zoom=(1.0, 1.05)), None),
+    ("smiles", s_smiles, None, {}, {}, BUB_SMILES),
+    ("shadow_appears", s_shadow_appears, None, dict(lead=0.8), dict(focus=(1000, 400)), None),
+    ("whisper", s_whisper, None, {}, {}, BUB_SHADOW_CLOSE),
+    ("agrees", s_agrees, None, {}, {}, None),
+    ("unbox", s_unbox, None, {}, dict(focus=(1000, 500)), None),
+    ("marcus_text", s_marcus_text, None, {}, dict(zoom=(1.0, 1.04)), None),
+    ("reply", s_reply, None, {}, dict(zoom=(1.0, 1.04)), None),
+    ("stacking", s_stacking, None, {}, {}, None),
+    ("buzz", s_buzz, o_buzz, {}, dict(zoom=(1.0, 1.04)), None),
+    ("ignore", s_ignore, o_ignore, {}, dict(focus=(1000, 450)), None),
+    ("grows", s_grows, None, {}, {}, BUB_SHADOW_GROW),
+    ("buy_more", s_buy_more, None, dict(min_dur=3.0), dict(zoom=(1.0, 1.04)), None),
+    ("surrounded", s_surrounded, None, {}, dict(zoom=(1.0, 1.08)), None),
+    ("bank", s_bank, None, {}, dict(zoom=(1.0, 1.05)), None),
+    ("total", s_total, None, dict(tail=1.0), dict(zoom=(1.0, 1.06)), None),
+    ("fridge", s_fridge, None, {}, dict(focus=(1500, 500)), None),
+    ("looks", s_looks_around, None, {}, {}, None),
+    ("over", s_over_him, None, {}, dict(zoom=(1.0, 1.08), focus=(900, 500)), None),
+    ("angry", s_angry, None, {}, dict(zoom=(1.0, 1.1)), BUB_ANGRY),
+    ("start_sell", s_start_selling, None, {}, {}, None),
+    ("sold0", sold_shot(0), None, dict(lead=0.15, tail=0.35), dict(zoom=(1.0, 1.04)), None),
+    ("sold1", sold_shot(1), None, dict(lead=0.15, tail=0.35), dict(zoom=(1.0, 1.04)), None),
+    ("sold2", sold_shot(2), None, dict(lead=0.15, tail=0.35), dict(zoom=(1.0, 1.04)), None),
+    ("sold3", sold_shot(3), None, dict(lead=0.15, tail=0.35), dict(zoom=(1.0, 1.04)), None),
+    ("empties", s_empties, None, dict(min_dur=4.5), dict(zoom=(1.06, 1.0)), None),
+    ("plans", s_plans, None, dict(tail=1.2), dict(zoom=(1.0, 1.04)), None),
+    ("nothing", s_nothing_left, None, {}, {}, None),
+    ("sits", s_sits, None, {}, {}, None),
+    ("silence", s_silence, None, dict(tail=1.0), dict(zoom=(1.0, 1.12), focus=(960, 600)), None),
+    ("reflection", s_reflection, None, {}, dict(focus=(1100, 450)), None),
+    ("close1", s_close1, None, {}, dict(zoom=(1.0, 1.06)), None),
+    ("close2", s_close2, None, {}, dict(zoom=(1.03, 1.09)), None),
+    ("floor", s_floor, None, {}, dict(zoom=(1.0, 1.06), focus=(960, 650)), None),
+    ("dawn", s_dawn, None, dict(tail=1.2, min_dur=6.0), dict(zoom=(1.0, 1.07)), None),
+    ("call", s_call, None, {}, dict(zoom=(1.0, 1.06), focus=(960, 600)), BUB_CALL),
+    ("marcus_answer", s_marcus_answer, None, {}, {}, BUB_MARCUS),
+    ("game", s_game, None, dict(tail=1.0), dict(zoom=(1.0, 1.05)), None),
+    ("cook", s_cook, None, dict(min_dur=2.6), dict(focus=(900, 450)), None),
+    ("walk", s_walk, None, dict(min_dur=2.6), {}, None),
+    ("save", s_save, None, dict(min_dur=2.8), dict(zoom=(1.0, 1.04)), None),
+    ("nobox", s_nobox, None, dict(tail=1.0), dict(zoom=(1.0, 1.06), focus=(960, 650)), None),
+    ("ad", s_ad, None, dict(tail=1.2), dict(zoom=(1.0, 1.06)), None),
+    ("final", s_final, None, dict(tail=1.2), dict(zoom=(1.0, 1.1), focus=(960, 650)), None),
+    ("moral", s_moral, o_moral, dict(lead=0.6, tail=2.5), dict(zoom=(1.0, 1.0), drift=0), None),
 ]
+
+
+def make_overlay(key, extra, bubbles):
+    def f(c, t):
+        if extra: extra(c, t)
+        for a, b, spk, text, *_ in TL[key]:
+            if key == "moral": continue           # moral card shows its own text
+            if bubbles and spk in bubbles:
+                x, y, tail = bubbles[spk]
+                bubble(c, t, a - 0.1, b + 0.3, text, x, y, tail, type_speed=max(0.4, (b - a) * 0.7))
+            else:
+                caption(c, t, a - 0.05, b + 0.15, text)
+    return f
+
+
+SHOTS, STARTS = [], {}
+acc = 0.0
+for key, scene, extra, lay, cam, bub in EDL:
+    dur = layout(key, **lay)
+    STARTS[key] = acc; acc += dur
+    SHOTS.append(Shot(dur, scene, make_overlay(key, extra, bub), **cam))
+TOTAL = acc
+
+
+def build_audio(path):
+    sr = 44100
+    track = np.zeros(int((TOTAL + 1) * sr), np.float32)
+    missing = 0
+    for key, *_ in EDL:
+        for a, b, spk, text, cid, i in TL[key]:
+            wav = os.path.join(HERE, "vo", "lines", f"{cid}_{i}.wav")
+            if not os.path.exists(wav): missing += 1; continue
+            pcm = subprocess.run(["ffmpeg", "-v", "error", "-i", wav, "-f", "f32le", "-ac", "1", "-ar", str(sr), "-"],
+                                 capture_output=True, check=True).stdout
+            x = np.frombuffer(pcm, np.float32)
+            s0 = int((STARTS[key] + a) * sr); track[s0:s0 + len(x)] += x[:len(track) - s0]
+    peak = np.abs(track).max() or 1
+    track *= min(1.0, 0.89 / peak)
+    subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "f32le", "-ac", "1", "-ar", str(sr), "-i", "-", path],
+                   input=track.tobytes(), check=True)
+    return missing
 
 
 def thumbnail(c):
@@ -494,4 +773,17 @@ def thumbnail(c):
 
 
 if __name__ == "__main__":
-    main(SHOTS, "the_man_who_bought_happiness.mp4", thumb=thumbnail)
+    print(f"total {TOTAL:.1f}s, {len(SHOTS)} shots")
+    mode = sys.argv[1] if len(sys.argv) > 1 else "full"
+    if mode == "full":
+        miss = build_audio(os.path.join(HERE, "vo", "vo_track.wav"))
+        if miss: print(f"warning: {miss} voice lines not recorded yet (silent in the mix)")
+        render(SHOTS, os.path.join(HERE, "picture.mp4"))
+        subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", os.path.join(HERE, "picture.mp4"), "-i", os.path.join(HERE, "vo", "vo_track.wav"),
+                        "-c:v", "libx264", "-preset", "medium", "-crf", "27", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "160k",
+                        "-af", "loudnorm=I=-16:TP=-1.5", "-movflags", "+faststart", "-shortest",
+                        os.path.join(HERE, "the_man_who_bought_happiness.mp4")], check=True)
+        os.remove(os.path.join(HERE, "picture.mp4"))
+        print("done")
+    else:
+        main(SHOTS, "unused.mp4", thumb=thumbnail)

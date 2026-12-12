@@ -546,28 +546,35 @@ def kitchen(c, t=0, fridge_open=False, fridge_items=False):
         c.set_source_rgb(0.80, 0.82, 0.84); c.fill_preserve(); c.set_source_rgb(*LINE); c.set_line_width(5); c.stroke()
 
 
-def street_night(c, t=0):
-    """Navy sky, stars, building silhouettes with lit windows, streetlight cone, sidewalk."""
+def street_night(c, t=0, dawn=0.0):
+    """Navy sky, stars, building silhouettes with lit windows, streetlight cone, sidewalk.
+    dawn 0..1 fades to an early-morning sky (no stars, streetlight off)."""
     g = cairo.LinearGradient(0, 0, 0, FLOOR)
-    g.add_color_stop_rgb(0, 0.05, 0.06, 0.16); g.add_color_stop_rgb(1, 0.17, 0.20, 0.38)
+    g.add_color_stop_rgb(0, *[lerp(a, b, dawn) for a, b in zip((0.05, 0.06, 0.16), (0.45, 0.58, 0.82))])
+    g.add_color_stop_rgb(1, *[lerp(a, b, dawn) for a, b in zip((0.17, 0.20, 0.38), (1.00, 0.74, 0.50))])
     c.rectangle(0, 0, W, FLOOR); c.set_source(g); c.fill()
     rnd = random.Random(4)
     for _ in range(80):
         x, y = rnd.uniform(0, W), rnd.uniform(0, 420)
         c.arc(x, y, rnd.uniform(1, 2.4), 0, 2 * math.pi)
-        c.set_source_rgba(1, 1, 1, 0.4 + 0.4 * abs(math.sin(t * 1.5 + x))); c.fill()
+        c.set_source_rgba(1, 1, 1, (0.4 + 0.4 * abs(math.sin(t * 1.5 + x))) * (1 - dawn)); c.fill()
     x = -20
     while x < W:
         bw, bh = rnd.uniform(220, 380), rnd.uniform(300, 620)
-        c.rectangle(x, FLOOR - bh, bw, bh); c.set_source_rgb(0.07, 0.08, 0.15); c.fill()
+        c.rectangle(x, FLOOR - bh, bw, bh)
+        c.set_source_rgb(*[lerp(a, b, dawn) for a, b in zip((0.07, 0.08, 0.15), (0.30, 0.26, 0.34))]); c.fill()
         for wy in np.arange(FLOOR - bh + 40, FLOOR - 80, 70):
             for wx in np.arange(x + 30, x + bw - 40, 60):
-                if rnd.random() < 0.35:
+                if rnd.random() < 0.35 * (1 - 0.7 * dawn):
                     c.rectangle(wx, wy, 30, 40); c.set_source_rgb(0.98, 0.82, 0.45); c.fill()
         x += bw + rnd.uniform(10, 40)
     _floor(c, FLOOR, (0.20, 0.20, 0.24), (0.12, 0.12, 0.15))
     c.rectangle(0, FLOOR, W, 14); c.set_source_rgb(0.32, 0.32, 0.36); c.fill()
     lx = 1500
+    if dawn > 0.5:
+        c.rectangle(lx - 7, 200, 14, FLOOR - 200); c.set_source_rgb(*LINE); c.fill()
+        outline_fill(c, lambda: rrect(c, lx - 45, 185, 90, 30, 10), (0.25, 0.25, 0.28), 3)
+        return
     c.move_to(lx - 40, 210); c.line_to(lx + 40, 210); c.line_to(lx + 330, H); c.line_to(lx - 330, H); c.close_path()
     cg = cairo.LinearGradient(0, 210, 0, H)
     cg.add_color_stop_rgba(0, 1, 0.90, 0.60, 0.35); cg.add_color_stop_rgba(1, 1, 0.90, 0.60, 0.05)
