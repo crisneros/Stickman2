@@ -19,6 +19,7 @@ import numpy as np
 
 W, H, FPS = 1920, 1080, 30
 FLOOR = 880                     # default floor line for full-body characters
+HORIZON = FLOOR - 55           # where wall meets floor in the sets; feet at FLOOR stand inside the floor plane
 LINE = (0.09, 0.08, 0.10)       # outline colour (near-black, never pure black)
 OW = 5.0                        # outline half-width in character units
 TITLE_FONT, TEXT_FONT = "Anton", "Inter"
@@ -393,6 +394,10 @@ def character(c, spec, x, y=FLOOR, s=1.0, t=0.0, expr="neutral", pose="idle", lo
         blink = any(0 <= t - b < 0.14 for b in blinks)
     talk_open = (0.25 + 0.45 * abs(math.sin(t * 13 + spec["seed"]))) if talking else None
     c.save(); c.translate(x, y); c.scale(-s if flip else s, s)
+    # contact shadow so feet read as planted on the floor
+    c.save(); c.translate(0, 6 if not seated else 4); c.scale(1, 0.16)
+    c.arc(0, 0, 150 if not seated else 210, 0, 2 * math.pi); c.restore()
+    c.set_source_rgba(0, 0, 0, 0.32); c.fill()
     if walk is not None: c.translate(0, -abs(math.sin(walk)) * 8)
     if seated:
         _legs_seated(c, spec); c.translate(0, 190)
@@ -446,12 +451,12 @@ def _glow(c, x, y, r, col, a):
 def hallway(c, t=0, door_x=1160, door_w=380, open_door=True, wall=(0.11, 0.15, 0.25)):
     """Dark blue plank wall, warm glowing doorway with light spilling on the floor."""
     c.set_source_rgb(*wall); c.paint()
-    for y in range(0, FLOOR, 46):
+    for y in range(0, HORIZON, 46):
         c.rectangle(0, y, W, 4); c.set_source_rgb(*shade(wall, 0.55)); c.fill()
         c.rectangle(0, y + 4, W, 2); c.set_source_rgba(1, 1, 1, 0.04); c.fill()
-    x0, y0, x1, y1 = door_x, 150, door_x + door_w, FLOOR
+    x0, y0, x1, y1 = door_x, 150, door_x + door_w, HORIZON
     if open_door: _glow(c, (x0 + x1) / 2, 450, 700, (1.0, 0.72, 0.35), 0.35)
-    _floor(c, FLOOR)
+    _floor(c, HORIZON)
     c.rectangle(x0 - 26, y0 - 26, x1 - x0 + 52, y1 - y0 + 26); c.set_source_rgb(0.22, 0.16, 0.12); c.fill_preserve()
     c.set_source_rgb(*LINE); c.set_line_width(5); c.stroke()
     if open_door:
@@ -475,7 +480,7 @@ def living_room(c, t=0):
     wall = (0.13, 0.20, 0.22)
     c.set_source_rgb(*wall); c.paint()
     for x in range(0, W, 60):
-        c.rectangle(x, 0, 22, FLOOR); c.set_source_rgba(0, 0, 0, 0.07); c.fill()
+        c.rectangle(x, 0, 22, HORIZON); c.set_source_rgba(0, 0, 0, 0.07); c.fill()
     # window
     wx, wy, ww, wh = 1220, 170, 420, 400
     c.rectangle(wx - 18, wy - 18, ww + 36, wh + 36); c.set_source_rgb(0.85, 0.83, 0.78); c.fill_preserve()
@@ -488,7 +493,7 @@ def living_room(c, t=0):
     c.rectangle(wx + ww / 2 - 4, wy, 8, wh); c.set_source_rgb(0.85, 0.83, 0.78); c.fill()
     # lamp
     _glow(c, 1790, 330, 520, (1.0, 0.78, 0.45), 0.30)
-    c.rectangle(1784, 380, 12, FLOOR - 380); c.set_source_rgb(*LINE); c.fill()
+    c.rectangle(1784, 380, 12, HORIZON - 380); c.set_source_rgb(*LINE); c.fill()
     c.move_to(1730, 380); c.line_to(1850, 380); c.line_to(1820, 290); c.line_to(1760, 290); c.close_path()
     c.set_source_rgb(0.98, 0.86, 0.60); c.fill_preserve(); c.set_source_rgb(*LINE); c.set_line_width(5); c.stroke()
     # picture frame
@@ -497,8 +502,8 @@ def living_room(c, t=0):
     c.rectangle(425, 205, 250, 160); c.set_source_rgb(0.55, 0.66, 0.70); c.fill()
     c.move_to(425, 365); c.line_to(520, 260); c.line_to(590, 330); c.line_to(630, 290); c.line_to(675, 365); c.close_path()
     c.set_source_rgb(0.32, 0.45, 0.38); c.fill()
-    _floor(c, FLOOR, (0.20, 0.14, 0.11), (0.12, 0.08, 0.07))
-    c.rectangle(0, FLOOR - 18, W, 18); c.set_source_rgb(*shade(wall, 0.6)); c.fill()
+    _floor(c, HORIZON, (0.20, 0.14, 0.11), (0.12, 0.08, 0.07))
+    c.rectangle(0, HORIZON - 18, W, 18); c.set_source_rgb(*shade(wall, 0.6)); c.fill()
     # couch
     cc = (0.44, 0.20, 0.22)
     outline_fill(c, lambda: rrect(c, 230, 560, 640, 220, 40), shade(cc, 0.85))
@@ -512,47 +517,47 @@ def kitchen(c, t=0, fridge_open=False, fridge_items=False):
     """Teal checker tile wall, upper cabinets, counter, fridge, cool ceiling light.
     fridge_open: shows the lit (empty unless fridge_items) inside, door swung right."""
     a, b = (0.20, 0.36, 0.38), (0.17, 0.31, 0.33)
-    for yi, y in enumerate(range(0, FLOOR, 64)):
+    for yi, y in enumerate(range(0, HORIZON, 64)):
         for xi, x in enumerate(range(0, W, 64)):
             c.rectangle(x, y, 64, 64); c.set_source_rgb(*(a if (xi + yi) % 2 else b)); c.fill()
-    for y in range(0, FLOOR, 64): c.rectangle(0, y, W, 2); c.set_source_rgba(0, 0, 0, 0.25); c.fill()
-    for x in range(0, W, 64): c.rectangle(x, 0, 2, FLOOR); c.set_source_rgba(0, 0, 0, 0.25); c.fill()
+    for y in range(0, HORIZON, 64): c.rectangle(0, y, W, 2); c.set_source_rgba(0, 0, 0, 0.25); c.fill()
+    for x in range(0, W, 64): c.rectangle(x, 0, 2, HORIZON); c.set_source_rgba(0, 0, 0, 0.25); c.fill()
     _glow(c, W / 2, 0, 900, (0.85, 0.95, 1.0), 0.18)
     wood = (0.38, 0.26, 0.18)
     for x in range(60, 1500, 240):
         outline_fill(c, lambda x=x: c.rectangle(x, 60, 220, 230), wood, 3)
         c.arc(x + 190, 250, 7, 0, 2 * math.pi); c.set_source_rgb(0.8, 0.7, 0.4); c.fill()
-    _floor(c, FLOOR, (0.24, 0.22, 0.24), (0.16, 0.15, 0.17))
-    outline_fill(c, lambda: c.rectangle(0, 640, 1540, FLOOR - 640), shade(wood, 0.9), 3)
+    _floor(c, HORIZON, (0.24, 0.22, 0.24), (0.16, 0.15, 0.17))
+    outline_fill(c, lambda: c.rectangle(0, 640, 1540, HORIZON - 640), shade(wood, 0.9), 3)
     outline_fill(c, lambda: c.rectangle(0, 620, 1560, 30), (0.82, 0.80, 0.76), 3)
     for x in range(30, 1500, 250):
         c.rectangle(x, 680, 220, 180); c.set_source_rgb(*LINE); c.set_line_width(3); c.stroke()
     if not fridge_open:
-        outline_fill(c, lambda: rrect(c, 1600, 180, 280, FLOOR - 180, 18), (0.86, 0.87, 0.88), 3)
+        outline_fill(c, lambda: rrect(c, 1600, 180, 280, HORIZON - 180, 18), (0.86, 0.87, 0.88), 3)
         c.rectangle(1600, 440, 280, 6); c.set_source_rgb(*LINE); c.fill()
         for y0, y1 in ((260, 400), (480, 640)):
             c.rectangle(1620, y0, 12, y1 - y0); c.set_source_rgb(0.55, 0.56, 0.58); c.fill()
     else:
         _glow(c, 1700, 500, 600, (0.85, 0.95, 1.0), 0.35)
-        outline_fill(c, lambda: rrect(c, 1560, 180, 300, FLOOR - 180, 14), (0.70, 0.72, 0.75), 3)
-        c.rectangle(1580, 200, 260, FLOOR - 220); c.set_source_rgb(0.92, 0.96, 1.0); c.fill()
+        outline_fill(c, lambda: rrect(c, 1560, 180, 300, HORIZON - 180, 14), (0.70, 0.72, 0.75), 3)
+        c.rectangle(1580, 200, 260, HORIZON - 220); c.set_source_rgb(0.92, 0.96, 1.0); c.fill()
         for y in (330, 470, 610, 740):
             c.rectangle(1580, y, 260, 7); c.set_source_rgb(0.70, 0.78, 0.85); c.fill()
-        c.rectangle(1580, 200, 260, FLOOR - 220); c.set_source_rgb(*LINE); c.set_line_width(3); c.stroke()
+        c.rectangle(1580, 200, 260, HORIZON - 220); c.set_source_rgb(*LINE); c.set_line_width(3); c.stroke()
         if fridge_items:
             for k, (x, y, col) in enumerate([(1630, 330, (0.9, 0.3, 0.2)), (1720, 330, (0.95, 0.9, 0.6)), (1650, 470, (0.4, 0.7, 0.3))]):
                 outline_fill(c, lambda x=x, y=y: rrect(c, x - 30, y - 70, 60, 70, 8), col, 3)
-        c.move_to(1860, 180); c.line_to(1920, 150); c.line_to(1920, 910); c.line_to(1860, FLOOR); c.close_path()
+        c.move_to(1860, 180); c.line_to(1920, 150); c.line_to(1920, 910); c.line_to(1860, HORIZON); c.close_path()
         c.set_source_rgb(0.80, 0.82, 0.84); c.fill_preserve(); c.set_source_rgb(*LINE); c.set_line_width(5); c.stroke()
 
 
 def street_night(c, t=0, dawn=0.0):
     """Navy sky, stars, building silhouettes with lit windows, streetlight cone, sidewalk.
     dawn 0..1 fades to an early-morning sky (no stars, streetlight off)."""
-    g = cairo.LinearGradient(0, 0, 0, FLOOR)
+    g = cairo.LinearGradient(0, 0, 0, HORIZON)
     g.add_color_stop_rgb(0, *[lerp(a, b, dawn) for a, b in zip((0.05, 0.06, 0.16), (0.45, 0.58, 0.82))])
     g.add_color_stop_rgb(1, *[lerp(a, b, dawn) for a, b in zip((0.17, 0.20, 0.38), (1.00, 0.74, 0.50))])
-    c.rectangle(0, 0, W, FLOOR); c.set_source(g); c.fill()
+    c.rectangle(0, 0, W, HORIZON); c.set_source(g); c.fill()
     rnd = random.Random(4)
     for _ in range(80):
         x, y = rnd.uniform(0, W), rnd.uniform(0, 420)
@@ -561,25 +566,25 @@ def street_night(c, t=0, dawn=0.0):
     x = -20
     while x < W:
         bw, bh = rnd.uniform(220, 380), rnd.uniform(300, 620)
-        c.rectangle(x, FLOOR - bh, bw, bh)
+        c.rectangle(x, HORIZON - bh, bw, bh)
         c.set_source_rgb(*[lerp(a, b, dawn) for a, b in zip((0.07, 0.08, 0.15), (0.30, 0.26, 0.34))]); c.fill()
-        for wy in np.arange(FLOOR - bh + 40, FLOOR - 80, 70):
+        for wy in np.arange(HORIZON - bh + 40, HORIZON - 80, 70):
             for wx in np.arange(x + 30, x + bw - 40, 60):
                 if rnd.random() < 0.35 * (1 - 0.7 * dawn):
                     c.rectangle(wx, wy, 30, 40); c.set_source_rgb(0.98, 0.82, 0.45); c.fill()
         x += bw + rnd.uniform(10, 40)
-    _floor(c, FLOOR, (0.20, 0.20, 0.24), (0.12, 0.12, 0.15))
-    c.rectangle(0, FLOOR, W, 14); c.set_source_rgb(0.32, 0.32, 0.36); c.fill()
+    _floor(c, HORIZON, (0.20, 0.20, 0.24), (0.12, 0.12, 0.15))
+    c.rectangle(0, HORIZON, W, 14); c.set_source_rgb(0.32, 0.32, 0.36); c.fill()
     lx = 1500
     if dawn > 0.5:
-        c.rectangle(lx - 7, 200, 14, FLOOR - 200); c.set_source_rgb(*LINE); c.fill()
+        c.rectangle(lx - 7, 200, 14, HORIZON - 200); c.set_source_rgb(*LINE); c.fill()
         outline_fill(c, lambda: rrect(c, lx - 45, 185, 90, 30, 10), (0.25, 0.25, 0.28), 3)
         return
     c.move_to(lx - 40, 210); c.line_to(lx + 40, 210); c.line_to(lx + 330, H); c.line_to(lx - 330, H); c.close_path()
     cg = cairo.LinearGradient(0, 210, 0, H)
     cg.add_color_stop_rgba(0, 1, 0.90, 0.60, 0.35); cg.add_color_stop_rgba(1, 1, 0.90, 0.60, 0.05)
     c.set_source(cg); c.fill()
-    c.rectangle(lx - 7, 200, 14, FLOOR - 200); c.set_source_rgb(*LINE); c.fill()
+    c.rectangle(lx - 7, 200, 14, HORIZON - 200); c.set_source_rgb(*LINE); c.fill()
     outline_fill(c, lambda: rrect(c, lx - 45, 185, 90, 30, 10), (0.25, 0.25, 0.28), 3)
     _glow(c, lx, 215, 160, (1, 0.9, 0.6), 0.6)
 
@@ -608,8 +613,8 @@ def empty_room(c, t=0, dawn=0.0):
     c.rectangle(wx + ww / 2 - 5, wy, 10, wh); c.rectangle(wx, wy + wh / 2 - 5, ww, 10)
     c.set_source_rgb(*shade(wall, 1.6)); c.fill()
     _glow(c, wx + ww / 2, wy + wh / 2, 650, bot, 0.18 + 0.2 * dawn)
-    _floor(c, FLOOR, shade(wall, 0.75), shade(wall, 0.5))
-    c.move_to(wx, FLOOR); c.line_to(wx + ww, FLOOR); c.line_to(wx + ww + 160, H); c.line_to(wx - 160, H); c.close_path()
+    _floor(c, HORIZON, shade(wall, 0.75), shade(wall, 0.5))
+    c.move_to(wx, HORIZON); c.line_to(wx + ww, HORIZON); c.line_to(wx + ww + 160, H); c.line_to(wx - 160, H); c.close_path()
     c.set_source_rgba(*bot, 0.10 + 0.15 * dawn); c.fill()
 
 
@@ -735,8 +740,9 @@ def phone_closeup(c, t, screen_fn, skin=SKIN["light"], sleeve=COL["teal"], bg=(0
     c.save(); c.translate(W / 2, H / 2)
     c.rotate(-0.03 + math.sin(t * 60) * 0.02 * buzz); c.translate(-W / 2 + math.sin(t * 75) * 6 * buzz, -H / 2)
     # sleeve + hand behind
-    c.move_to(W / 2 - 190, H); c.line_to(W / 2 - 40, 760); c.set_source_rgb(*LINE); c.set_line_width(250); c.stroke()
-    c.move_to(W / 2 - 190, H); c.line_to(W / 2 - 40, 760); c.set_source_rgb(*shade(sleeve, 0.92)); c.set_line_width(238); c.stroke()
+    # sleeve runs well past the bottom edge so the arm never ends on screen (scale and buzz shrink the frame)
+    c.move_to(W / 2 - 330, H + 420); c.line_to(W / 2 - 40, 760); c.set_source_rgb(*LINE); c.set_line_width(250); c.stroke()
+    c.move_to(W / 2 - 330, H + 420); c.line_to(W / 2 - 40, 760); c.set_source_rgb(*shade(sleeve, 0.92)); c.set_line_width(238); c.stroke()
     outline_fill(c, lambda: ellipse(c, W / 2 - 10, 840, 210, 170), skin)
     outline_fill(c, lambda: rrect(c, px, py, pw, ph, 56), (0.10, 0.10, 0.12))
     sx, sy, sw, sh = px + 18, py + 18, pw - 36, ph - 36

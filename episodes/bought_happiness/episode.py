@@ -8,7 +8,7 @@ import os, sys, random, json, subprocess, re
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "..", ".claude", "skills", "flat-drama-cartoons", "scripts"))
 from engine import *
-from engine import _glow
+from engine import _glow, _floor
 import numpy as np
 from vo_script import CHUNKS
 
@@ -740,9 +740,61 @@ def zzz(c, t, x, y):
         c.set_source_rgba(0.85, 0.88, 1.0, 0.8 * (1 - p) * min(1, p * 5)); c.show_text("Z")
 
 
-def sleeper(c, t, expr=SLEEP, look=(0.2, 0.3), sweat=False):
-    """Jay asleep sitting on the couch (rough look: this is weeks in)."""
-    character(c, JAY_ROUGH, 560, 800, 0.82, t, expr, "crossed", look=look, seated=True, sweat=sweat, blinks=[])
+BED_X0, BED_X1, BED_TOP = 250, 1110, 700
+
+
+def bedroom(c, t, boxes=True):
+    """Jay's bedroom at night: dark wall, curtained window with moon, bed on the left, boxes creeping in."""
+    wall = (0.12, 0.13, 0.22)
+    c.set_source_rgb(*wall); c.paint()
+    for x in range(0, W, 90):
+        c.rectangle(x, 0, 3, HORIZON); c.set_source_rgba(0, 0, 0, 0.12); c.fill()
+    wx, wy, ww, wh = 1240, 160, 380, 360
+    _glow(c, wx + ww / 2, wy + wh / 2, 420, (0.55, 0.65, 1.0), 0.12)
+    outline_fill(c, lambda: c.rectangle(wx - 16, wy - 16, ww + 32, wh + 32), (0.78, 0.76, 0.72), 5)
+    g = cairo.LinearGradient(0, wy, 0, wy + wh); g.add_color_stop_rgb(0, 0.04, 0.06, 0.18); g.add_color_stop_rgb(1, 0.12, 0.15, 0.32)
+    c.rectangle(wx, wy, ww, wh); c.set_source(g); c.fill()
+    c.arc(wx + 270, wy + 90, 40, 0, 2 * math.pi); c.set_source_rgb(0.96, 0.94, 0.82); c.fill()
+    c.rectangle(wx + ww / 2 - 4, wy, 8, wh); c.rectangle(wx, wy + wh / 2 - 4, ww, 8); c.set_source_rgb(0.78, 0.76, 0.72); c.fill()
+    for side in (-1, 1):  # curtains
+        cx0 = wx - 40 if side < 0 else wx + ww - 60
+        outline_fill(c, lambda cx0=cx0: rrect(c, cx0, wy - 40, 100, wh + 110, 18), (0.36, 0.20, 0.30), 4)
+    outline_fill(c, lambda: c.rectangle(wx - 70, wy - 50, ww + 140, 16), (0.25, 0.20, 0.18), 3)
+    _floor(c, HORIZON, (0.17, 0.13, 0.13), (0.11, 0.08, 0.08))
+    c.rectangle(0, HORIZON - 16, W, 16); c.set_source_rgb(*shade(wall, 0.6)); c.fill()
+    # bed: headboard, frame, mattress, pillow
+    outline_fill(c, lambda: rrect(c, BED_X0 - 40, 470, 70, FLOOR - 470, 14), (0.33, 0.22, 0.15), 5)
+    outline_fill(c, lambda: rrect(c, BED_X1 - 30, 620, 50, FLOOR - 620, 10), (0.33, 0.22, 0.15), 5)
+    outline_fill(c, lambda: c.rectangle(BED_X0, BED_TOP + 70, BED_X1 - BED_X0, 90), (0.30, 0.20, 0.14), 5)
+    outline_fill(c, lambda: rrect(c, BED_X0, BED_TOP, BED_X1 - BED_X0, 80, 18), (0.86, 0.86, 0.90), 5)
+    outline_fill(c, lambda: ellipse(c, BED_X0 + 150, BED_TOP - 22, 120, 42), (0.95, 0.95, 0.97), 4)
+    if boxes:
+        for bx, by, bw, bh in [(1780, FLOOR + 20, 200, 150), (1800, FLOOR - 130, 170, 130), (1600, FLOOR + 40, 170, 130)]:
+            box(c, bx, by, bw, bh)
+
+
+def blanket(c, x0, h=140):
+    col = (0.24, 0.36, 0.62)
+    def path():
+        c.move_to(x0, BED_TOP + 60)
+        c.curve_to(x0 - 30, BED_TOP - 40 * h / 140, x0 + 40, BED_TOP - h - 10, x0 + 180, BED_TOP - h)
+        c.curve_to(x0 + 330, BED_TOP - h + 10, x0 + 420, BED_TOP - 70, BED_X1 + 30, BED_TOP - 40)
+        c.line_to(BED_X1 + 30, BED_TOP + 110); c.line_to(x0, BED_TOP + 110); c.close_path()
+    outline_fill(c, path, col, 5)
+    c.move_to(x0 + 40, BED_TOP + 20); c.curve_to(x0 + 200, BED_TOP - 40, x0 + 400, BED_TOP + 10, BED_X1, BED_TOP - 10)
+    c.set_source_rgba(0, 0, 0, 0.18); c.set_line_width(6); c.stroke()
+
+
+def sleeper(c, t, expr=SLEEP, look=(0.2, 0.3), sweat=False, sit=0.0):
+    """Jay in bed (rough look: this is weeks in). sit: 0 lying on the pillow .. 1 bolt upright."""
+    k = ease(sit)
+    ang = lerp(-(math.pi / 2 - 0.22), -0.05, k)
+    hx, hy = lerp(BED_X0 + 470, BED_X0 + 330, k), lerp(BED_TOP + 40, BED_TOP + 60, k)
+    c.save(); c.rectangle(0, 0, W, BED_TOP + 70); c.clip(); c.translate(hx, hy); c.rotate(ang)
+    character(c, JAY_ROUGH, 0, 0, 0.8, t, expr, "crossed" if k < 0.5 else "beg", look=look, seated=True, sweat=sweat, blinks=[])
+    c.restore()
+    if k < 0.5: blanket(c, BED_X0 + 300)
+    else: blanket(c, BED_X0 + 160, h=60)
 
 
 def cabinet(c, x, t, drawer=0.0, glow=0.0, clock=True):
@@ -760,26 +812,31 @@ def cabinet(c, x, t, drawer=0.0, glow=0.0, clock=True):
         screen_text(c, "3:00", 0, FLOOR - 270, 40, (1.0, 0.2, 0.2), center_in=(x - 70, 140))
 
 
+NS_X = 1250   # nightstand beside the bed
+
+
 def s_night_tall(c, t):
-    apartment(c, t, boxes=38, tv_on=False, avoid=(150, 930))
+    bedroom(c, t)
+    cabinet(c, NS_X, t, clock=False)
+    outline_fill(c, lambda: rrect(c, NS_X - 35, FLOOR - 282, 70, 32, 8), (0.1, 0.1, 0.12), 3)
     night(c)
-    sleeper(c, t); zzz(c, t, 640, 380)
+    sleeper(c, t); zzz(c, t, 440, 560)
     s = lerp(1.15, 1.72, ease(t / D["night_tall"]))
-    shadow(c, 1180, FLOOR + (s - 1.15) * 640, s, t, look=(-0.6, 0.4))
+    shadow(c, 1580, FLOOR + (s - 1.15) * 640, s, t, look=(-0.6, 0.4))
 
 
 def s_takes_phone(c, t):
-    apartment(c, t, boxes=38, tv_on=False, avoid=(150, 930))
+    bedroom(c, t)
+    cabinet(c, NS_X, t, clock=False)
     night(c, 0.62)
-    sleeper(c, t); zzz(c, t, 640, 380)
+    sleeper(c, t); zzz(c, t, 440, 560)
     up = t > 1.0
-    shadow(c, 1080, FLOOR + 230, 1.6, t, look=(0, 0.6) if up else (-0.7, 0.5), pose="phone" if up else "idle",
+    shadow(c, 1560, FLOOR + 230, 1.6, t, look=(0, 0.6) if up else (-0.7, 0.5), pose="phone" if up else "idle",
            prop="phone" if up else None)
     if up:
-        _glow(c, 1150, 330, 300, (0.55, 0.75, 1.0), 0.4 * ease((t - 1.0) / 0.4))
-        # the phone itself in the shadow's hand
+        _glow(c, 1630, 330, 300, (0.55, 0.75, 1.0), 0.4 * ease((t - 1.0) / 0.4))
     else:
-        outline_fill(c, lambda: rrect(c, 700, 735, 70, 36, 8), (0.1, 0.1, 0.12), 3)
+        outline_fill(c, lambda: rrect(c, NS_X - 35, FLOOR - 282, 70, 32, 8), (0.1, 0.1, 0.12), 3)
 
 
 def s_shadow_taps(c, t):
@@ -791,13 +848,16 @@ def s_shadow_taps(c, t):
 
 
 def s_morning_box(c, t):
-    hallway(c, t)
-    character(c, JAY_ROUGH, 900, FLOOR + 40, 1.0, t, expr_track(t, [(0, "neutral"), (L("morning_box", 1)[0], "confused")]),
-              "beg", look=(0.2, 0.6))
-    box(c, 900, FLOOR - 60, 240, 160)
-    c.save(); c.translate(900, FLOOR - 110); c.rotate(-0.05)
+    hallway(c, t, door_x=1150, door_w=360, open_door=False)
+    _glow(c, 960, 200, 900, (1.0, 0.85, 0.6), 0.10)                     # soft morning light
+    outline_fill(c, lambda: rrect(c, 1120, FLOOR - 30, 420, 50, 10), (0.40, 0.30, 0.20), 4)   # doormat
+    bx, by = 1330, FLOOR + 10
+    box(c, bx, by, 240, 160)
+    c.save(); c.translate(bx, by - 95); c.rotate(-0.05)
     c.rectangle(-70, -22, 140, 44); c.set_source_rgb(0.97, 0.97, 0.95); c.fill()
     screen_text(c, "CARTLY", -55, 12, 30, PURPLE); c.restore()
+    character(c, JAY_ROUGH, 760, FLOOR, 1.0, t, expr_track(t, [(0, "neutral"), (L("morning_box", 1)[0], "confused")]),
+              "idle", look=(0.8, 0.7))
 
 
 ORDERS = [("2:47 AM", "Karaoke Machine", "$389.00"), ("3:12 AM", "Massage Chair", "$1,150.00"),
@@ -894,48 +954,50 @@ def s_back_s(c, t):
 
 
 def s_drawer(c, t):
-    apartment(c, t, boxes=50, tv_on=False, avoid=(150, 930))
+    bedroom(c, t)
     night(c, 0.45)
     k = ease((t - 1.0) / 0.8)
-    cabinet(c, 1060, t, drawer=1 - k, clock=False)
-    character(c, JAY_ROUGH, 1300, FLOOR, 1.0, t, "angry", "beg" if t < 2.2 else "crossed", look=(-0.8, 0.5))
+    cabinet(c, NS_X, t, drawer=1 - k, clock=False)
+    character(c, JAY_ROUGH, 1500, FLOOR, 1.0, t, "angry", "beg" if t < 2.2 else "crossed", look=(-0.8, 0.5))
     if t < 1.4:
-        outline_fill(c, lambda: rrect(c, 1030, FLOOR - 205 - 40 * (1 - k), 60, 30, 6), (0.1, 0.1, 0.12), 3)
+        outline_fill(c, lambda: rrect(c, NS_X - 30, FLOOR - 205 - 40 * (1 - k), 60, 30, 6), (0.1, 0.1, 0.12), 3)
 
 
 def s_buzz3am(c, t):
-    apartment(c, t, boxes=50, tv_on=False, avoid=(150, 930))
-    night(c, 0.72)
+    bedroom(c, t)
     a = L("buzz3am", 0)[0] + 1.2
     on = t > a
-    sleeper(c, t, expr="scared" if t > a + 0.6 else SLEEP, look=(0.8, 0.3), sweat=t > a + 0.6)
-    if not t > a + 0.6: zzz(c, t, 640, 380)
     bz = math.sin(t * 70) * 5 if on else 0
-    c.save(); c.translate(bz, 0); cabinet(c, 1060, t, glow=(0.5 + 0.5 * math.sin(t * 9)) if on else 0); c.restore()
+    c.save(); c.translate(bz, 0); cabinet(c, NS_X, t, glow=(0.5 + 0.5 * math.sin(t * 9)) if on else 0); c.restore()
+    night(c, 0.72)
+    if on: _glow(c, NS_X, FLOOR - 165, 260, (0.55, 0.75, 1.0), 0.35 * (0.5 + 0.5 * math.sin(t * 9)))
+    awake = t > a + 0.6
+    sleeper(c, t, expr="scared" if awake else SLEEP, look=(0.8, 0.3), sweat=awake, sit=(t - a - 0.6) / 0.5 if awake else 0)
+    if not awake: zzz(c, t, 440, 560)
     if on:
         c.select_font_face(TITLE_FONT, 0, 0); c.set_font_size(54)
         for k in range(2):
             p = ((t - a) * 1.4 + k * 0.5) % 1
-            c.move_to(1180 + 60 * p, FLOOR - 230 - 90 * p); c.set_source_rgba(0.75, 0.88, 1.0, 1 - p); c.show_text("BZZT")
+            c.move_to(NS_X + 120 + 60 * p, FLOOR - 230 - 90 * p); c.set_source_rgba(0.75, 0.88, 1.0, 1 - p); c.show_text("BZZT")
 
 
 def s_glow(c, t):
-    apartment(c, t, boxes=50, tv_on=False, avoid=(150, 930))
+    bedroom(c, t)
+    cabinet(c, NS_X, t, drawer=1.0, glow=0.5)
     night(c, 0.78)
-    cabinet(c, 1500, t, drawer=1.0, glow=0.5)
-    sleeper(c, t, expr="scared", look=(0.8, 0.0), sweat=True)
+    sleeper(c, t, expr="scared", look=(0.8, 0.0), sweat=True, sit=1)
     k = ease((t - L("glow", 1)[0]) / 1.2)
-    shadow(c, 1130, FLOOR + 200, 1.5, t, look=(0, 0.6), pose="phone", alpha=k, prop="phone")
+    shadow(c, 1580, FLOOR + 200, 1.5, t, look=(0, 0.6), pose="phone", alpha=k, prop="phone")
     if k > 0:
-        _glow(c, 1190, 400, 280, (0.55, 0.75, 1.0), 0.45 * k)
+        _glow(c, 1640, 400, 280, (0.55, 0.75, 1.0), 0.45 * k)
 
 
 def s_charge(c, t):
-    apartment(c, t, boxes=50, tv_on=False, avoid=(150, 930))
+    bedroom(c, t)
     night(c, 0.7)
-    shadow(c, 760, 1500, 1.85, t, expr=GRIN, look=(0.5, 0.6), talking=talk("charge", "S", t), pose="phone", prop="phone")
-    _glow(c, 860, 560, 340, (0.55, 0.75, 1.0), 0.35)
-    character(c, JAY_ROUGH, 1250, FLOOR + 40, 1.0, t, "scared", "beg", look=(-0.6, -0.6), seated=True, sweat=True)
+    sleeper(c, t, expr="scared", look=(0.8, -0.4), sweat=True, sit=1)
+    shadow(c, 1420, 1500, 1.85, t, expr=GRIN, look=(-0.5, 0.6), talking=talk("charge", "S", t), pose="phone", prop="phone")
+    _glow(c, 1520, 560, 340, (0.55, 0.75, 1.0), 0.35)
 
 
 def s_gives_up(c, t):
