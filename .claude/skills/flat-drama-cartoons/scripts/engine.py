@@ -826,15 +826,24 @@ def title(c, t, words, x=70, y=225, size=170, t0=0.3, stagger=0.18, rot=-0.03):
         x += e.x_advance + size * 0.18
 
 
-def bubble(c, t, t0, t1, text, x, y, tail, size=38, type_speed=None):
-    """Speech bubble at top-left (x, y), auto-sized; tail points to (tx, ty). Text types on, use \\n for lines."""
+def bubble(c, t, t0, t1, text, x, y, tail, size=38, type_speed=None, max_w=640):
+    """Speech bubble at top-left (x, y), auto-sized, wrapped past max_w px and kept on screen;
+    tail points to (tx, ty). Text types on, use \\n for lines."""
     if t < t0 or t > t1 + 0.25: return
     s = back_out((t - t0) / 0.28) if t < t1 else 1 - ease((t - t1) / 0.25)
     if s <= 0.001: return
     c.select_font_face(TEXT_FONT, 0, 1); c.set_font_size(size)
+    if "\n" not in text and c.text_extents(text).x_advance > max_w:  # auto-wrap long lines
+        rows, cur = [], ""
+        for word in text.split():
+            trial = (cur + " " + word).strip()
+            if c.text_extents(trial).x_advance > max_w and cur: rows.append(cur); cur = word
+            else: cur = trial
+        text = "\n".join(rows + [cur])
     lines = text.split("\n")
     w = max(c.text_extents(l).x_advance for l in lines) + 60
     lh = size * 1.27; h = len(lines) * lh + size * 0.9
+    x = clamp(x, 30, W - 30 - w); y = clamp(y, 30, H - 30 - h)    # keep the whole bubble on screen
     cx, cy = x + w / 2, y + h / 2
     # tail base: on the bubble side nearest the target
     tx, ty = tail

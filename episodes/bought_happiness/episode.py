@@ -752,10 +752,17 @@ def build_audio(path):
             if not os.path.exists(wav): missing += 1; continue
             pcm = subprocess.run(["ffmpeg", "-v", "error", "-i", wav, "-f", "f32le", "-ac", "1", "-ar", str(sr), "-"],
                                  capture_output=True, check=True).stdout
-            x = np.frombuffer(pcm, np.float32)
+            x = np.frombuffer(pcm, np.float32).copy()
+            # level each line: RMS of its voiced 10ms frames -> -20 dBFS (voices/takes differ by >10 dB)
+            fr = len(x) // 441
+            if fr:
+                rms = np.sqrt((x[:fr * 441].reshape(fr, 441) ** 2).mean(1))
+                v = rms[rms > max(0.005, rms.max() * 0.1)]
+                if len(v): x *= np.clip(0.1 / np.sqrt((v ** 2).mean()), 0.3, 6.0)
             s0 = int((STARTS[key] + a) * sr); track[s0:s0 + len(x)] += x[:len(track) - s0]
+    track = (np.tanh(track * 1.2) / np.tanh(1.2)).astype(np.float32)   # gentle soft limiter; keep f32 for the pipe
     peak = np.abs(track).max() or 1
-    track *= min(1.0, 0.89 / peak)
+    track = (track * min(1.0, 0.89 / peak)).astype(np.float32)
     subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "f32le", "-ac", "1", "-ar", str(sr), "-i", "-", path],
                    input=track.tobytes(), check=True)
     return missing

@@ -119,8 +119,8 @@
  ],
  "J2": [
   {
-   "dur": 2.1,
-   "real": false
+   "dur": 2.16,
+   "real": true
   }
  ],
  "N5": [
@@ -163,254 +163,254 @@
  ],
  "S2": [
   {
-   "dur": 3.18,
-   "real": false
+   "dur": 2.76,
+   "real": true
   }
  ],
  "N6": [
   {
-   "dur": 1.38,
-   "real": false
+   "dur": 1.48,
+   "real": true
   },
   {
-   "dur": 4.62,
-   "real": false
+   "dur": 4.8,
+   "real": true
   },
   {
-   "dur": 3.54,
-   "real": false
+   "dur": 3.451,
+   "real": true
   },
   {
-   "dur": 4.62,
-   "real": false
+   "dur": 3.744,
+   "real": true
   },
   {
-   "dur": 1.38,
-   "real": false
+   "dur": 1.107,
+   "real": true
   },
   {
-   "dur": 2.1,
-   "real": false
+   "dur": 1.667,
+   "real": true
   },
   {
-   "dur": 4.26,
-   "real": false
+   "dur": 3.76,
+   "real": true
   },
   {
-   "dur": 1.38,
-   "real": false
+   "dur": 2.107,
+   "real": true
   },
   {
-   "dur": 0.66,
-   "real": false
+   "dur": 2.427,
+   "real": true
   },
   {
-   "dur": 1.74,
-   "real": false
+   "dur": 1.813,
+   "real": true
   },
   {
-   "dur": 0.66,
-   "real": false
+   "dur": 1.2,
+   "real": true
   },
   {
-   "dur": 4.98,
-   "real": false
+   "dur": 4.72,
+   "real": true
   },
   {
-   "dur": 3.18,
-   "real": false
+   "dur": 3.468,
+   "real": true
   },
   {
-   "dur": 1.74,
-   "real": false
+   "dur": 1.92,
+   "real": true
   },
   {
-   "dur": 1.38,
-   "real": false
+   "dur": 1.4,
+   "real": true
   }
  ],
  "J3": [
   {
-   "dur": 1.38,
-   "real": false
+   "dur": 1.8,
+   "real": true
   }
  ],
  "N7": [
   {
-   "dur": 1.74,
-   "real": false
+   "dur": 2.013,
+   "real": true
   },
   {
-   "dur": 1.02,
-   "real": false
+   "dur": 0.88,
+   "real": true
   },
   {
-   "dur": 1.02,
-   "real": false
+   "dur": 0.867,
+   "real": true
   },
   {
-   "dur": 1.38,
-   "real": false
+   "dur": 1.227,
+   "real": true
   },
   {
-   "dur": 1.02,
-   "real": false
+   "dur": 0.907,
+   "real": true
   },
   {
-   "dur": 2.46,
-   "real": false
+   "dur": 2.507,
+   "real": true
   },
   {
-   "dur": 2.46,
-   "real": false
+   "dur": 2.427,
+   "real": true
   },
   {
-   "dur": 1.74,
-   "real": false
+   "dur": 3.96,
+   "real": true
   },
   {
-   "dur": 4.62,
-   "real": false
+   "dur": 4.64,
+   "real": true
   },
   {
-   "dur": 2.46,
-   "real": false
+   "dur": 1.712,
+   "real": true
   },
   {
-   "dur": 3.18,
-   "real": false
+   "dur": 2.743,
+   "real": true
   },
   {
-   "dur": 1.02,
-   "real": false
+   "dur": 1.36,
+   "real": true
   },
   {
-   "dur": 1.02,
-   "real": false
+   "dur": 0.939,
+   "real": true
   },
   {
-   "dur": 1.02,
-   "real": false
+   "dur": 1.4,
+   "real": true
   }
  ],
  "N8": [
   {
-   "dur": 3.18,
-   "real": false
+   "dur": 2.36,
+   "real": true
   },
   {
-   "dur": 1.38,
-   "real": false
+   "dur": 1.48,
+   "real": true
   },
   {
-   "dur": 3.18,
-   "real": false
+   "dur": 2.56,
+   "real": true
   },
   {
-   "dur": 7.14,
-   "real": false
+   "dur": 7.32,
+   "real": true
   },
   {
-   "dur": 1.74,
-   "real": false
+   "dur": 1.227,
+   "real": true
   },
   {
-   "dur": 2.1,
-   "real": false
+   "dur": 2.04,
+   "real": true
   },
   {
-   "dur": 2.1,
-   "real": false
+   "dur": 1.547,
+   "real": true
   },
   {
-   "dur": 2.46,
-   "real": false
+   "dur": 2.04,
+   "real": true
   },
   {
-   "dur": 1.74,
-   "real": false
+   "dur": 1.84,
+   "real": true
   },
   {
-   "dur": 1.74,
-   "real": false
+   "dur": 1.467,
+   "real": true
   },
   {
-   "dur": 5.7,
-   "real": false
+   "dur": 5.56,
+   "real": true
   },
   {
-   "dur": 1.74,
-   "real": false
+   "dur": 1.4,
+   "real": true
   }
  ],
  "J4": [
   {
-   "dur": 2.46,
-   "real": false
+   "dur": 3.08,
+   "real": true
   }
  ],
  "M2": [
   {
-   "dur": 3.18,
-   "real": false
+   "dur": 3.68,
+   "real": true
   }
  ],
  "N9": [
   {
-   "dur": 3.9,
-   "real": false
+   "dur": 4.16,
+   "real": true
   },
   {
-   "dur": 2.82,
-   "real": false
+   "dur": 3.16,
+   "real": true
   },
   {
-   "dur": 2.1,
-   "real": false
+   "dur": 1.76,
+   "real": true
   },
   {
-   "dur": 1.74,
-   "real": false
+   "dur": 1.184,
+   "real": true
   },
   {
-   "dur": 2.1,
-   "real": false
+   "dur": 1.84,
+   "real": true
   },
   {
-   "dur": 2.82,
-   "real": false
+   "dur": 1.92,
+   "real": true
   },
   {
-   "dur": 3.9,
-   "real": false
+   "dur": 2.8,
+   "real": true
   },
   {
-   "dur": 2.82,
-   "real": false
+   "dur": 3.2,
+   "real": true
   },
   {
-   "dur": 1.38,
-   "real": false
+   "dur": 1.36,
+   "real": true
   },
   {
-   "dur": 1.74,
-   "real": false
+   "dur": 1.227,
+   "real": true
   },
   {
-   "dur": 0.66,
-   "real": false
+   "dur": 1.072,
+   "real": true
   },
   {
-   "dur": 2.1,
-   "real": false
+   "dur": 2.08,
+   "real": true
   },
   {
-   "dur": 3.18,
-   "real": false
+   "dur": 3.84,
+   "real": true
   },
   {
-   "dur": 2.46,
-   "real": false
+   "dur": 1.827,
+   "real": true
   }
  ]
 }
