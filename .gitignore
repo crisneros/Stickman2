@@ -1,3 +1,5 @@
 __pycache__/
 *.pyc
 episodes/bought_happiness/picture.mp4
+episodes/billionaire_mentor/picture.mp4
+episodes/*/render.log
