@@ -140,7 +140,7 @@ def order_screen(i, t):
     kind = ITEMS[i][0]
     def f(c, x, y, w, h):
         c.set_source_rgb(0.96, 0.99, 0.97); c.paint()
-        s = back_out(t / 0.25)
+        s = max(back_out(t / 0.25), 0.001)
         c.save(); c.translate(x + w / 2, y + 230); c.scale(s, s)
         c.arc(0, 0, 85, 0, 2 * math.pi); c.set_source_rgb(*GREEN); c.fill()
         c.move_to(-38, 2); c.line_to(-10, 30); c.line_to(42, -28); c.set_source_rgb(1, 1, 1); c.set_line_width(16)
