@@ -76,12 +76,12 @@ COL = dict(mustard=(0.86, 0.64, 0.17), red=(0.66, 0.16, 0.19), navy=(0.18, 0.26,
 
 def make_char(name, skin=SKIN["light"], hair=HAIR["brown"], hairstyle="short", top=COL["blue"],
               outfit="sweater", shirt=COL["white"], pants=COL["charcoal"], shoes=(0.13, 0.11, 0.11),
-              stubble=False, brow=None, build=1.0):
+              stubble=False, brow=None, build=1.0, face_shade=0.3):
     """hairstyle: short, curly, spiky, long, bun, bald.  outfit: sweater, hoodie, cardigan, jacket, tshirt.
-    build: torso width multiplier (0.85 slim .. 1.2 broad)."""
+    build: torso width multiplier (0.85 slim .. 1.2 broad). face_shade: 0 flat .. 0.5 strong side shadow."""
     return dict(name=name, skin=skin, hair=hair, hairstyle=hairstyle, top=top, outfit=outfit, shirt=shirt,
                 pants=pants, shoes=shoes, stubble=stubble, brow=brow or shade(hair, 0.85), build=build,
-                seed=sum(map(ord, name)))
+                seed=sum(map(ord, name)), face_shade=face_shade)
 
 
 # ======================================================================= expressions
@@ -160,10 +160,10 @@ def head_path(c):
     c.close_path()
 
 
-def soft_shade(c, path_fn, cx, cy, r0, r1, alpha=0.38):
+def soft_shade(c, path_fn, cx, cy, r0, r1, alpha=0.38, col=(0.25, 0.10, 0.08)):
     c.save(); path_fn(); c.clip()
     g = cairo.RadialGradient(cx, cy, r0, cx, cy, r1)
-    g.add_color_stop_rgba(0, 0.25, 0.10, 0.08, 0); g.add_color_stop_rgba(1, 0.25, 0.10, 0.08, alpha)
+    g.add_color_stop_rgba(0, *col, 0); g.add_color_stop_rgba(1, *col, alpha)
     c.set_source(g); c.paint(); c.restore()
 
 
@@ -393,7 +393,8 @@ def character(c, spec, x, y=FLOOR, s=1.0, t=0.0, expr="neutral", pose="idle", lo
     for sx in (-1, 1):
         outline_fill(c, lambda sx=sx: c.arc(sx * 86, 8, 17, 0, 2 * math.pi), spec["skin"])
     outline_fill(c, lambda: head_path(c), spec["skin"])
-    soft_shade(c, lambda: head_path(c), -20 + look[0] * 15, -30, 40, 130)
+    # light from upper-left: soft shadow falls on the far cheek/side, not as a ring round the jaw
+    soft_shade(c, lambda: head_path(c), -48 + look[0] * 15, -50, 85, 175, spec["face_shade"], shade(spec["skin"], 0.45))
     lx = -look[0] if flip else look[0]
     c.save(); c.translate(lx * 7, look[1] * 4)
     _face(c, spec, ex, blink, (lx, look[1]), talk_open, t)

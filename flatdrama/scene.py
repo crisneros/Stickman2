@@ -206,7 +206,7 @@ def character(c, spec, x, y, s, ex, arms, t, sweat=False):
     for sx in (-1, 1):
         outline_fill(c, lambda sx=sx: c.arc(sx * 86, 8, 17, 0, 2 * math.pi), spec["skin"])
     outline_fill(c, lambda: head_path(c), spec["skin"])
-    soft_shade(c, lambda: head_path(c), -20, -30, 40, 130)
+    soft_shade(c, lambda: head_path(c), -48, -50, 85, 175, 0.3)
     face(c, spec, ex)
     hair_front(c, spec)
     if sweat:
