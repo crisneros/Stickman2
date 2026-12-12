@@ -18,11 +18,16 @@ outlined thumbnail titles. Everything is drawn in code, so it needs no image ass
   - `EXPR`: neutral, unimpressed, angry, furious, shocked, scared, sad, crying, smug, happy, smile, confused, tired.
   - `POSES`: idle, hips, cheeks, head, crossed, point_r, point_l, point_out, wave, shrug, phone, phone_ear, facepalm, fists, beg.
   - Animation helpers: `pose_track(t, [(0,"idle"),(1.2,"point_r")])` (eased), `expr_track(t, [...])` (hard switch), `pose_blend`.
-  - Sets: `hallway(c,t,door_x,open_door)`, `living_room`, `kitchen`, `street_night`. Floor line is `FLOOR=880`.
-  - Overlays: `title()` (thumbnail text, white + `RED`), `bubble()` (auto-sized, typed on, with a tail to the mouth), `caption()` (bottom narration subtitle), `impact()` (big "WHAT?!" pop with shake), `flash()`.
+  - Sets: `hallway(c,t,door_x,open_door)`, `living_room`, `kitchen(c,t,fridge_open,fridge_items)`, `street_night`, `empty_room(c,t,dawn)` (bare room with a big window, night→dawn; `EMPTY_WIN` gives the window rect for reflections). Floor line is `FLOOR=880`.
+  - `character(..., seated=True)` sits the character cross-legged on the floor. `prop="phone"` / `"phone_off"`.
+  - Props (bottom-centre at x, y): `box(open_flaps)`, `tv(on)`, `gaming_pc`, `sneaker`, `shirt`, `mattress`, `small_table`.
+  - Doppelganger / inner-voice character: `shadow_clone(spec)` (near-black copy, red irises). `ghost(c, alpha, fn)` draws anything translucent (fade-ins, window reflections clipped to `EMPTY_WIN`).
+  - Phones: `phone_closeup(c, t, screen_fn, skin, sleeve, buzz)` gives a full-frame hand-held phone; `screen_fn(c, x, y, w, h)` draws the screen using `screen_text()` and `ui_button()`. `toast()` is a notification banner that slides in and then leaves up or swipes away.
+  - Overlays: `title()` (thumbnail text, white + `RED`), `bubble()` (auto-sized, typed on, with a tail to the mouth), `caption()` (bottom narration subtitle that wraps long lines onto two), `impact()` (big "WHAT?!" pop with shake), `flash()`.
   - Rendering: `Shot(dur, scene, overlay, zoom, focus, shake)`, `render()`, `contact_sheet()`, `still()`, and `main(shots, out, thumb, audio)`. `main` gives you the CLI: `qc | thumb | stills t.. | full`.
 - `scripts/setup_fonts.sh`: installs Anton (titles) and Inter (bubbles and captions). **Run it first in a fresh session.** Without Anton, cairo silently falls back to a plain font.
 - `examples/episode_demo.py`: a 19s, 5-shot episode with a thumbnail that uses every set. Copy it as the template for new episodes.
+- Full-length reference: `episodes/bought_happiness/episode.py` in the repo root is a 3-minute, 40-shot narrated story. It shows long caption-driven storytelling, phone UI screens, notifications, a shadow doppelganger, box piles that grow and shrink over a shot, and a moral card. Private engine helpers such as `_glow` need an explicit import.
 - Requirements: `pip install pycairo numpy` and ffmpeg.
 
 ## Rules
@@ -46,5 +51,6 @@ outlined thumbnail titles. Everything is drawn in code, so it needs no image ass
 3. **Build** `episode.py` from `examples/episode_demo.py`: cast → `sN(c,t)` scene functions → `oN(c,t)` overlay functions → `SHOTS` → `thumbnail(c)`.
 4. **QC:** `python3 episode.py qc` and `python3 episode.py thumb`, then look at both and fix any problems.
 5. **Render:** `python3 episode.py` (about 1.5s of compute per second of video).
+   - **Narrated scripts** (a story told in short lines): give each line its own `caption()` and allow about 14 characters per second (minimum 1.6s). Put spoken lines in `bubble()`. Group 1–4 lines per shot, and cut to a phone close-up whenever the script mentions the phone or a screen.
 6. **Audio (optional):** voice lines can be generated with an available TTS connector (e.g. ElevenLabs). Time shots to the lines; `../growkaz-cutout-tales/scripts/align.py` can find sentence timings from pauses. Pass `audio=` to `main()` or mux with ffmpeg (`-c:v copy -c:a aac -shortest`).
 7. **Deliver** with SendUserFile: the MP4 and thumbnail, captioned with resolution, length and whether there's audio.

@@ -81,7 +81,7 @@ def make_char(name, skin=SKIN["light"], hair=HAIR["brown"], hairstyle="short", t
     build: torso width multiplier (0.85 slim .. 1.2 broad). face_shade: 0 flat .. 0.5 strong side shadow."""
     return dict(name=name, skin=skin, hair=hair, hairstyle=hairstyle, top=top, outfit=outfit, shirt=shirt,
                 pants=pants, shoes=shoes, stubble=stubble, brow=brow or shade(hair, 0.85), build=build,
-                seed=sum(map(ord, name)), face_shade=face_shade)
+                seed=sum(map(ord, name)), face_shade=face_shade, iris=(0.33, 0.20, 0.12))
 
 
 # ======================================================================= expressions
@@ -167,7 +167,7 @@ def soft_shade(c, path_fn, cx, cy, r0, r1, alpha=0.38, col=(0.25, 0.10, 0.08)):
     c.set_source(g); c.paint(); c.restore()
 
 
-def _eye(c, x, y, lid, look, skin, wide):
+def _eye(c, x, y, lid, look, skin, wide, iris=(0.33, 0.20, 0.12)):
     w, h = (27, 19) if wide else (27, 16)
     def almond():
         c.move_to(x - w, y); c.curve_to(x - w * 0.5, y - h * 1.35, x + w * 0.5, y - h * 1.35, x + w, y)
@@ -176,7 +176,7 @@ def _eye(c, x, y, lid, look, skin, wide):
     c.save(); almond(); c.clip()
     ix, iy = x + look[0] * w * 0.42, y + 2 + look[1] * 5
     ir = 8 if wide else 11
-    c.arc(ix, iy, ir, 0, 2 * math.pi); c.set_source_rgb(0.33, 0.20, 0.12); c.fill()
+    c.arc(ix, iy, ir, 0, 2 * math.pi); c.set_source_rgb(*iris); c.fill()
     c.arc(ix, iy, ir * 0.5, 0, 2 * math.pi); c.set_source_rgb(0.05, 0.04, 0.04); c.fill()
     c.arc(ix + ir * 0.35, iy - ir * 0.35, ir * 0.25, 0, 2 * math.pi); c.set_source_rgb(1, 1, 1); c.fill()
     ly = y - h * 1.1 + lid * h * 2.3
@@ -221,7 +221,7 @@ def _face(c, spec, ex, blink, look, talk_open, t):
     skin = spec["skin"]
     lid = 1.0 if blink else ex.get("lid", 0.15)
     for sx in (-1, 1):
-        _eye(c, sx * 38, -6, lid, look, skin, ex.get("wide", False))
+        _eye(c, sx * 38, -6, lid, look, skin, ex.get("wide", False), spec.get("iris", (0.33, 0.20, 0.12)))
     bi, bo = ex.get("brow", (0, 0))
     c.set_source_rgb(*spec["brow"]); c.set_line_width(10); c.set_line_cap(1)
     for sx in (-1, 1):
@@ -345,6 +345,16 @@ def _legs(c, spec, walk):
         c.restore()
 
 
+def _legs_seated(c, spec):
+    for sx in (-1, 1):
+        def p(sx=sx): c.move_to(sx * 38, -62); c.line_to(sx * 165, -34); c.line_to(-sx * 20, -20)
+        c.set_line_cap(1); c.set_line_join(1)
+        p(); c.set_source_rgb(*LINE); c.set_line_width(62 + OW * 2); c.stroke()
+        p(); c.set_source_rgb(*spec["pants"]); c.set_line_width(62); c.stroke()
+    for sx in (-1, 1):
+        outline_fill(c, lambda sx=sx: ellipse(c, -sx * 38, -16, 36, 16), spec["shoes"])
+
+
 def _arm(c, spec, arm, prop=None):
     sh, el, hd = arm
     def p(): c.move_to(*sh); c.line_to(*el); c.line_to(*hd)
@@ -357,21 +367,23 @@ def _arm(c, spec, arm, prop=None):
         c.move_to(*sh); c.line_to(*mid); c.set_source_rgb(*shade(spec["top"], 0.92)); c.set_line_width(46); c.stroke()
     else:
         p(); c.set_source_rgb(*shade(spec["top"], 0.92)); c.set_line_width(46); c.stroke()
-    if prop == "phone":
+    if prop in ("phone", "phone_off"):
         c.save(); c.translate(hd[0], hd[1] - 10); c.rotate(-0.15)
         outline_fill(c, lambda: rrect(c, -22, -40, 44, 76, 8), (0.12, 0.12, 0.14), 3)
-        rrect(c, -16, -33, 32, 60, 4); c.set_source_rgb(0.55, 0.78, 0.98); c.fill()
+        rrect(c, -16, -33, 32, 60, 4)
+        c.set_source_rgb(*((0.55, 0.78, 0.98) if prop == "phone" else (0.06, 0.06, 0.08))); c.fill()
         c.restore()
     outline_fill(c, lambda: c.arc(hd[0], hd[1], 24, 0, 2 * math.pi), spec["skin"])
 
 
 def character(c, spec, x, y=FLOOR, s=1.0, t=0.0, expr="neutral", pose="idle", look=(0, 0), talking=False,
-              sweat=False, blinks=None, walk=None, prop=None, flip=False, light=None):
+              sweat=False, blinks=None, walk=None, prop=None, flip=False, light=None, seated=False):
     """Draw a character with feet at (x, y). s=1 -> about 720px tall.
     expr: EXPR name or dict.  pose: POSES name or arm list (see pose_blend/pose_track).
     look: (-1..1, -1..1) eye + face direction.  talking: animate mouth.  walk: phase (e.g. t*7) or None.
     prop: 'phone' puts a phone in the screen-right hand.  flip: mirror horizontally.
-    light: optional (r,g,b,alpha) colour wash, e.g. warm rim from a doorway."""
+    light: optional (r,g,b,alpha) colour wash, e.g. warm rim from a doorway.
+    seated: True -> sitting cross-legged on the floor at y (about 530px tall at s=1)."""
     ex = EXPR[expr] if isinstance(expr, str) else expr
     arms = POSES[pose] if isinstance(pose, str) else pose
     if blinks is None:
@@ -382,8 +394,10 @@ def character(c, spec, x, y=FLOOR, s=1.0, t=0.0, expr="neutral", pose="idle", lo
     talk_open = (0.25 + 0.45 * abs(math.sin(t * 13 + spec["seed"]))) if talking else None
     c.save(); c.translate(x, y); c.scale(-s if flip else s, s)
     if walk is not None: c.translate(0, -abs(math.sin(walk)) * 8)
+    if seated:
+        _legs_seated(c, spec); c.translate(0, 190)
     _hair_back(c, spec)
-    _legs(c, spec, walk)
+    if not seated: _legs(c, spec, walk)
     br = 1 + math.sin(t * 2.1 + spec["seed"]) * 0.010
     c.save(); c.translate(0, -250); c.scale(1, br); c.translate(0, 250); _torso(c, spec); c.restore()
     bob = math.sin(t * 2.1 + 0.6 + spec["seed"]) * 2.2
@@ -494,8 +508,9 @@ def living_room(c, t=0):
     c.rectangle(260, 850, 20, 30); c.rectangle(820, 850, 20, 30); c.set_source_rgb(*LINE); c.fill()
 
 
-def kitchen(c, t=0):
-    """Teal checker tile wall, upper cabinets, counter, fridge, cool ceiling light."""
+def kitchen(c, t=0, fridge_open=False, fridge_items=False):
+    """Teal checker tile wall, upper cabinets, counter, fridge, cool ceiling light.
+    fridge_open: shows the lit (empty unless fridge_items) inside, door swung right."""
     a, b = (0.20, 0.36, 0.38), (0.17, 0.31, 0.33)
     for yi, y in enumerate(range(0, FLOOR, 64)):
         for xi, x in enumerate(range(0, W, 64)):
@@ -512,10 +527,23 @@ def kitchen(c, t=0):
     outline_fill(c, lambda: c.rectangle(0, 620, 1560, 30), (0.82, 0.80, 0.76), 3)
     for x in range(30, 1500, 250):
         c.rectangle(x, 680, 220, 180); c.set_source_rgb(*LINE); c.set_line_width(3); c.stroke()
-    outline_fill(c, lambda: rrect(c, 1600, 180, 280, FLOOR - 180, 18), (0.86, 0.87, 0.88), 3)
-    c.rectangle(1600, 440, 280, 6); c.set_source_rgb(*LINE); c.fill()
-    for y0, y1 in ((260, 400), (480, 640)):
-        c.rectangle(1620, y0, 12, y1 - y0); c.set_source_rgb(0.55, 0.56, 0.58); c.fill()
+    if not fridge_open:
+        outline_fill(c, lambda: rrect(c, 1600, 180, 280, FLOOR - 180, 18), (0.86, 0.87, 0.88), 3)
+        c.rectangle(1600, 440, 280, 6); c.set_source_rgb(*LINE); c.fill()
+        for y0, y1 in ((260, 400), (480, 640)):
+            c.rectangle(1620, y0, 12, y1 - y0); c.set_source_rgb(0.55, 0.56, 0.58); c.fill()
+    else:
+        _glow(c, 1700, 500, 600, (0.85, 0.95, 1.0), 0.35)
+        outline_fill(c, lambda: rrect(c, 1560, 180, 300, FLOOR - 180, 14), (0.70, 0.72, 0.75), 3)
+        c.rectangle(1580, 200, 260, FLOOR - 220); c.set_source_rgb(0.92, 0.96, 1.0); c.fill()
+        for y in (330, 470, 610, 740):
+            c.rectangle(1580, y, 260, 7); c.set_source_rgb(0.70, 0.78, 0.85); c.fill()
+        c.rectangle(1580, 200, 260, FLOOR - 220); c.set_source_rgb(*LINE); c.set_line_width(3); c.stroke()
+        if fridge_items:
+            for k, (x, y, col) in enumerate([(1630, 330, (0.9, 0.3, 0.2)), (1720, 330, (0.95, 0.9, 0.6)), (1650, 470, (0.4, 0.7, 0.3))]):
+                outline_fill(c, lambda x=x, y=y: rrect(c, x - 30, y - 70, 60, 70, 8), col, 3)
+        c.move_to(1860, 180); c.line_to(1920, 150); c.line_to(1920, 910); c.line_to(1860, FLOOR); c.close_path()
+        c.set_source_rgb(0.80, 0.82, 0.84); c.fill_preserve(); c.set_source_rgb(*LINE); c.set_line_width(5); c.stroke()
 
 
 def street_night(c, t=0):
@@ -549,7 +577,207 @@ def street_night(c, t=0):
     _glow(c, lx, 215, 160, (1, 0.9, 0.6), 0.6)
 
 
-SETS = dict(hallway=hallway, living_room=living_room, kitchen=kitchen, street_night=street_night)
+EMPTY_WIN = (1150, 160, 520, 430)   # window rect of empty_room, for reflections
+
+
+def empty_room(c, t=0, dawn=0.0):
+    """Bare apartment: plain wall, big window (night -> dawn with dawn 0..1), light patch on the floor."""
+    wall = tuple(lerp(a, b, dawn) for a, b in zip((0.15, 0.17, 0.23), (0.30, 0.25, 0.24)))
+    c.set_source_rgb(*wall); c.paint()
+    wx, wy, ww, wh = EMPTY_WIN
+    c.rectangle(wx - 18, wy - 18, ww + 36, wh + 36); c.set_source_rgb(*shade(wall, 1.6)); c.fill_preserve()
+    c.set_source_rgb(*LINE); c.set_line_width(5); c.stroke()
+    g = cairo.LinearGradient(0, wy, 0, wy + wh)
+    top = tuple(lerp(a, b, dawn) for a, b in zip((0.04, 0.06, 0.16), (0.45, 0.55, 0.80)))
+    bot = tuple(lerp(a, b, dawn) for a, b in zip((0.14, 0.17, 0.34), (1.00, 0.70, 0.45)))
+    g.add_color_stop_rgb(0, *top); g.add_color_stop_rgb(1, *bot)
+    c.rectangle(wx, wy, ww, wh); c.set_source(g); c.fill()
+    rnd = random.Random(9)
+    for _ in range(14):  # far skyline
+        bx, bh = rnd.uniform(wx, wx + ww), rnd.uniform(40, 150)
+        c.rectangle(bx, wy + wh - bh, rnd.uniform(40, 90), bh); c.set_source_rgba(*shade(bot, 0.35), 1); c.fill()
+    if dawn < 0.5:
+        c.arc(wx + 390, wy + 100, 34, 0, 2 * math.pi); c.set_source_rgba(0.96, 0.94, 0.82, 1 - dawn * 2); c.fill()
+    c.rectangle(wx + ww / 2 - 5, wy, 10, wh); c.rectangle(wx, wy + wh / 2 - 5, ww, 10)
+    c.set_source_rgb(*shade(wall, 1.6)); c.fill()
+    _glow(c, wx + ww / 2, wy + wh / 2, 650, bot, 0.18 + 0.2 * dawn)
+    _floor(c, FLOOR, shade(wall, 0.75), shade(wall, 0.5))
+    c.move_to(wx, FLOOR); c.line_to(wx + ww, FLOOR); c.line_to(wx + ww + 160, H); c.line_to(wx - 160, H); c.close_path()
+    c.set_source_rgba(*bot, 0.10 + 0.15 * dawn); c.fill()
+
+
+SETS = dict(hallway=hallway, living_room=living_room, kitchen=kitchen, street_night=street_night, empty_room=empty_room)
+
+
+# ======================================================================= props (bottom-centre at x, y)
+CARDBOARD = (0.72, 0.53, 0.33)
+
+
+def box(c, x, y, w=150, h=110, open_flaps=False, col=CARDBOARD):
+    """Cardboard delivery box."""
+    x0, y0 = x - w / 2, y - h
+    if open_flaps:
+        for sx in (-1, 1):
+            def flap(sx=sx):
+                bx = x0 if sx < 0 else x0 + w
+                c.move_to(x, y0); c.line_to(bx, y0); c.line_to(bx + sx * w * 0.18, y0 - h * 0.32); c.line_to(x + sx * w * 0.08, y0 - h * 0.38); c.close_path()
+            outline_fill(c, flap, shade(col, 0.88), 3)
+    outline_fill(c, lambda: c.rectangle(x0, y0, w, h), col, 3)
+    c.rectangle(x0 + w * 0.64, y0, w * 0.36, h); c.set_source_rgba(0, 0, 0, 0.13); c.fill()
+    if not open_flaps:
+        c.rectangle(x - w * 0.07, y0, w * 0.14, h * 0.45); c.set_source_rgba(0.88, 0.76, 0.55, 0.9); c.fill()
+    c.rectangle(x0 + w * 0.12, y0 + h * 0.55, w * 0.3, h * 0.22); c.set_source_rgb(0.95, 0.95, 0.92); c.fill()
+    for k in range(2):
+        c.rectangle(x0 + w * 0.15, y0 + h * (0.6 + k * 0.08), w * 0.22, 2); c.set_source_rgb(0.4, 0.4, 0.4); c.fill()
+    c.rectangle(x0, y0, w, h); c.set_source_rgb(*LINE); c.set_line_width(3); c.stroke()
+
+
+def tv(c, x, y, w=400, on=True, t=0):
+    """Flat TV on short feet."""
+    h = w * 0.58
+    for sx in (-1, 1):
+        c.move_to(x + sx * w * 0.35, y - 30); c.line_to(x + sx * w * 0.4, y); c.set_source_rgb(*LINE); c.set_line_width(8); c.stroke()
+    outline_fill(c, lambda: rrect(c, x - w / 2, y - 30 - h, w, h, 8), (0.08, 0.08, 0.10), 3)
+    sx0, sy0, sw, sh = x - w / 2 + 12, y - 30 - h + 12, w - 24, h - 24
+    if on:
+        g = cairo.LinearGradient(sx0, sy0, sx0 + sw, sy0 + sh)
+        k = 0.5 + 0.5 * math.sin(t * 1.3)
+        g.add_color_stop_rgb(0, 0.20, 0.45 + 0.2 * k, 0.85); g.add_color_stop_rgb(1, 0.65, 0.30, 0.80)
+        c.rectangle(sx0, sy0, sw, sh); c.set_source(g); c.fill()
+        c.move_to(sx0 + sw * 0.15, sy0); c.line_to(sx0 + sw * 0.35, sy0); c.line_to(sx0 + sw * 0.15, sy0 + sh); c.line_to(sx0 - sw * 0.05, sy0 + sh); c.close_path()
+        c.save(); c.rectangle(sx0, sy0, sw, sh); c.clip(); c.set_source_rgba(1, 1, 1, 0.12); c.fill(); c.restore()
+    else:
+        c.rectangle(sx0, sy0, sw, sh); c.set_source_rgb(0.04, 0.04, 0.06); c.fill()
+
+
+def gaming_pc(c, x, y, s=1.0, t=0):
+    """Tower PC with cycling RGB fans."""
+    c.save(); c.translate(x, y); c.scale(s, s)
+    outline_fill(c, lambda: rrect(c, -65, -240, 130, 240, 10), (0.10, 0.10, 0.13), 3)
+    c.rectangle(-50, -225, 100, 190); c.set_source_rgba(0.5, 0.6, 0.9, 0.15); c.fill()
+    for k, fy in enumerate((-180, -110)):
+        hue = (t * 0.4 + k * 0.3) % 1.0
+        col = (0.5 + 0.5 * math.cos(6.28 * hue), 0.5 + 0.5 * math.cos(6.28 * (hue - 0.33)), 0.5 + 0.5 * math.cos(6.28 * (hue - 0.66)))
+        c.arc(0, fy, 30, 0, 2 * math.pi); c.set_source_rgb(*col); c.set_line_width(7); c.stroke()
+        c.arc(0, fy, 8, 0, 2 * math.pi); c.fill()
+    c.restore()
+
+
+def sneaker(c, x, y, s=1.0, col=(0.92, 0.30, 0.25)):
+    c.save(); c.translate(x, y); c.scale(s, s)
+    def upper():
+        c.move_to(-80, -10); c.curve_to(-82, -50, -60, -62, -40, -60); c.line_to(-10, -62)
+        c.curve_to(10, -40, 40, -34, 70, -28); c.curve_to(88, -24, 90, -12, 86, -10); c.close_path()
+    outline_fill(c, upper, col, 3)
+    outline_fill(c, lambda: rrect(c, -86, -14, 176, 16, 7), (0.96, 0.96, 0.94), 3)
+    c.move_to(-50, -40); c.curve_to(-20, -30, 20, -22, 50, -22); c.set_source_rgb(1, 1, 1); c.set_line_width(6); c.stroke()
+    c.restore()
+
+
+def shirt(c, x, y, s=1.0, col=(0.30, 0.30, 0.55)):
+    c.save(); c.translate(x, y); c.scale(s, s)
+    def p():
+        c.move_to(-35, -150); c.line_to(-95, -125); c.line_to(-115, -80); c.line_to(-75, -68); c.line_to(-70, 0)
+        c.line_to(70, 0); c.line_to(75, -68); c.line_to(115, -80); c.line_to(95, -125); c.line_to(35, -150)
+        c.curve_to(20, -128, -20, -128, -35, -150); c.close_path()
+    outline_fill(c, p, col, 3)
+    c.rectangle(-12, -60, 24, 14); c.set_source_rgb(0.95, 0.85, 0.40); c.fill()
+    c.restore()
+
+
+def mattress(c, x, y, w=520):
+    outline_fill(c, lambda: rrect(c, x - w / 2, y - 70, w, 70, 18), (0.86, 0.87, 0.90), 3)
+    c.set_source_rgba(0, 0, 0, 0.10)
+    for k in range(1, 6): c.arc(x - w / 2 + k * w / 6, y - 35, 4, 0, 2 * math.pi); c.fill()
+    outline_fill(c, lambda: rrect(c, x - w / 2 + 20, y - 105, 150, 50, 22), (0.95, 0.95, 0.97), 3)
+
+
+def small_table(c, x, y, mug=True):
+    for sx in (-1, 1):
+        c.rectangle(x + sx * 70 - 6, y - 150, 12, 150); c.set_source_rgb(0.30, 0.20, 0.14); c.fill()
+    outline_fill(c, lambda: c.rectangle(x - 95, y - 165, 190, 22), (0.45, 0.31, 0.20), 3)
+    if mug:
+        outline_fill(c, lambda: rrect(c, x - 20, y - 215, 40, 50, 6), (0.85, 0.85, 0.82), 3)
+
+
+def ghost(c, alpha, fn):
+    """Draw fn() as one translucent layer (reflections, apparitions)."""
+    c.push_group(); fn(); c.pop_group_to_source(); c.paint_with_alpha(alpha)
+
+
+def shadow_clone(spec, name=None):
+    """Dark doppelganger of a character: same silhouette, near-black fills, red irises."""
+    d = dict(spec)
+    d.update(name=name or spec["name"] + "_shadow", skin=(0.14, 0.11, 0.19), hair=(0.05, 0.04, 0.07),
+             top=(0.10, 0.08, 0.14), shirt=(0.12, 0.10, 0.16), pants=(0.07, 0.06, 0.10), shoes=(0.04, 0.03, 0.05),
+             brow=(0.02, 0.01, 0.03), stubble=False, face_shade=0.0, iris=(0.85, 0.10, 0.15))
+    return d
+
+
+# ======================================================================= phone close-ups & notifications
+PHONE_RECT = (W / 2 - 240, 95, 480, 930)   # screen-space phone body in phone_closeup
+
+
+def phone_closeup(c, t, screen_fn, skin=SKIN["light"], sleeve=COL["teal"], bg=(0.07, 0.08, 0.12), buzz=0.0, scale=0.86):
+    """Full-frame close-up of a hand holding a phone. screen_fn(c, x, y, w, h) draws the screen (clipped).
+    buzz: 0..1 shake amount for incoming calls/notifications. scale<1 leaves room for captions below."""
+    g = cairo.RadialGradient(W / 2, H / 2, 100, W / 2, H / 2, 1100)
+    g.add_color_stop_rgb(0, *shade(bg, 2.2)); g.add_color_stop_rgb(1, *bg); c.set_source(g); c.paint()
+    px, py, pw, ph = PHONE_RECT
+    c.save(); c.translate(W / 2, 40); c.scale(scale, scale); c.translate(-W / 2, -40)
+    c.save(); c.translate(W / 2, H / 2)
+    c.rotate(-0.03 + math.sin(t * 60) * 0.02 * buzz); c.translate(-W / 2 + math.sin(t * 75) * 6 * buzz, -H / 2)
+    # sleeve + hand behind
+    c.move_to(W / 2 - 190, H); c.line_to(W / 2 - 40, 760); c.set_source_rgb(*LINE); c.set_line_width(250); c.stroke()
+    c.move_to(W / 2 - 190, H); c.line_to(W / 2 - 40, 760); c.set_source_rgb(*shade(sleeve, 0.92)); c.set_line_width(238); c.stroke()
+    outline_fill(c, lambda: ellipse(c, W / 2 - 10, 840, 210, 170), skin)
+    outline_fill(c, lambda: rrect(c, px, py, pw, ph, 56), (0.10, 0.10, 0.12))
+    sx, sy, sw, sh = px + 18, py + 18, pw - 36, ph - 36
+    c.save(); rrect(c, sx, sy, sw, sh, 42); c.clip()
+    c.set_source_rgb(0.97, 0.97, 0.98); c.paint()
+    screen_fn(c, sx, sy, sw, sh)
+    c.restore()
+    rrect(c, W / 2 - 60, py + 30, 120, 30, 15); c.set_source_rgb(0.05, 0.05, 0.06); c.fill()
+    # fingers wrapping the edges
+    for fy in (560, 650, 740):
+        outline_fill(c, lambda fy=fy: rrect(c, px + pw - 30, fy, 85, 62, 30), skin)
+    outline_fill(c, lambda: rrect(c, px - 60, 720, 110, 70, 34), skin)
+    c.restore()
+    c.restore()
+
+
+def screen_text(c, text, x, y, size=36, col=(0.1, 0.1, 0.12), bold=True, font=None, center_in=None):
+    """Text on a phone screen; center_in=(x0, width) centres it horizontally."""
+    c.select_font_face(font or TEXT_FONT, 0, 1 if bold else 0); c.set_font_size(size)
+    if center_in: x = center_in[0] + (center_in[1] - c.text_extents(text).x_advance) / 2
+    c.move_to(x, y); c.set_source_rgb(*col); c.show_text(text)
+
+
+def ui_button(c, x, y, w, h, text, col=(0.45, 0.25, 0.95), pressed=0.0, size=40):
+    s = 1 - 0.06 * pressed
+    c.save(); c.translate(x + w / 2, y + h / 2); c.scale(s, s); c.translate(-x - w / 2, -y - h / 2)
+    rrect(c, x, y, w, h, h / 2); c.set_source_rgb(*shade(col, 1 - 0.25 * pressed)); c.fill()
+    screen_text(c, text, x, y + h / 2 + size * 0.36, size, (1, 1, 1), center_in=(x, w))
+    c.restore()
+
+
+def toast(c, t, t0, t1, title_txt, body, accent=None, y=40, out="up", icon="$"):
+    """Notification banner sliding in from the top. out='up' or 'swipe' (slides left) at t1."""
+    accent = accent or (0.91, 0.15, 0.16)
+    if t < t0 or t > t1 + 0.4: return
+    k_in = ease((t - t0) / 0.3); k_out = ease((t - t1) / 0.35)
+    w, h = 760, 128
+    x = W / 2 - w / 2 - (k_out * (W) if out == "swipe" else 0)
+    yy = lerp(-h - 20, y, k_in) - (k_out * (h + 80) if out == "up" else 0)
+    c.save(); c.push_group()
+    rrect(c, x + 6, yy + 8, w, h, 30); c.set_source_rgba(0, 0, 0, 0.35); c.fill()
+    rrect(c, x, yy, w, h, 30); c.set_source_rgb(0.97, 0.97, 0.98); c.fill_preserve()
+    c.set_source_rgb(*LINE); c.set_line_width(4); c.stroke()
+    rrect(c, x + 22, yy + 24, 80, 80, 20); c.set_source_rgb(*accent); c.fill()
+    screen_text(c, icon, 0, yy + 82, 50, (1, 1, 1), center_in=(x + 22, 80))
+    screen_text(c, title_txt, x + 125, yy + 58, 36, (0.08, 0.08, 0.1))
+    screen_text(c, body, x + 125, yy + 100, 28, (0.35, 0.35, 0.38), bold=False)
+    c.pop_group_to_source(); c.paint(); c.restore()
 
 
 # ======================================================================= overlays & post
@@ -622,10 +850,19 @@ def caption(c, t, t0, t1, text, size=50, y=None):
     a = window(t, t0, t1, 0.12, 0.12)
     if a <= 0: return
     c.select_font_face(TEXT_FONT, 0, 1); c.set_font_size(size)
-    e = c.text_extents(text); x = (W - e.x_advance) / 2; y = y or H - 70
+    lines, cur = [], ""
+    for word in text.split():  # wrap to 2+ lines when wider than the frame
+        trial = (cur + " " + word).strip()
+        if c.text_extents(trial).x_advance > W - 260 and cur: lines.append(cur); cur = word
+        else: cur = trial
+    lines.append(cur)
+    y = y or H - 70
     c.save(); c.push_group()
-    c.move_to(x, y); c.text_path(text); c.set_source_rgb(0, 0, 0); c.set_line_width(10); c.set_line_join(1); c.stroke()
-    c.move_to(x, y); c.text_path(text); c.set_source_rgb(1, 1, 1); c.fill()
+    for k, line in enumerate(lines):
+        ly = y - (len(lines) - 1 - k) * size * 1.25
+        x = (W - c.text_extents(line).x_advance) / 2
+        c.move_to(x, ly); c.text_path(line); c.set_source_rgb(0, 0, 0); c.set_line_width(10); c.set_line_join(1); c.stroke()
+        c.move_to(x, ly); c.text_path(line); c.set_source_rgb(1, 1, 1); c.fill()
     c.pop_group_to_source(); c.paint_with_alpha(a); c.restore()
 
 
