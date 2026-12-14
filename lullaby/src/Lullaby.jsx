@@ -70,7 +70,7 @@ const state = (t) => {
 	const door = kf(t, [[0, 0.45], [4.85, 0.45], [4.9, 0.55], [12.8, 0.55], [12.85, 0], [34.5, 0], [34.9, 0.3], [37.3, 0.3], [37.35, 0.05], [40.3, 0.05], [42.2, 0], [42.5, 0.72]]);
 	const hallLit = t >= 4.9 && t < 12.85 ? 1 : t >= 42.4 ? kf(t, [[42.4, 0], [42.8, 1], [48.1, 1], [48.4, 0]]) : 0;
 	const strip = t >= 12.85 && t < 30.3 ? kf(t, [[12.85, 0.8], [30.0, 0.8], [30.3, 0]]) : 0;
-	const tint = memory ? '#f1d6b4' : t < 4.9 ? '#46548f' : t >= 42.2 ? mixC('#5d5f8f', '#2a2f5c', clamp((t - 47.6) / 0.8)) : t >= 34.6 && t < 37.3 ? '#323b70' : '#46548f';
+	const tint = t >= 34.6 && t < 37.3 ? '#e6e6e6' : '#ffffff';
 	const hide = kf(t, [[37.3, 0], [37.45, 1], [40.3, 1], [40.35, 0.72], [44.0, 0.72], [44.3, 0.55]]);
 	return {door, hallLit, strip, tint, hide, memory};
 };
@@ -78,33 +78,33 @@ const state = (t) => {
 // ---------- drawing pieces ----------
 const Room = ({t, st}) => (
 	<g>
-		<rect x={-600} y={-600} width={2400} height={2000} fill="#7f8fc0" />
+		<rect x={-600} y={-600} width={2400} height={2000} fill="#FFFFFF" />
 		{/* wallpaper stripes */}
 		{Array.from({length: 22}, (_, i) => (
-			<rect key={i} x={-600 + i * 110} y={-600} width={50} height={1950} fill="#8a9acb" />
+			null
 		))}
-		<rect x={-600} y={1350} width={2400} height={900} fill="#8a6f8f" />
-		<rect x={-600} y={1350} width={2400} height={16} fill="#6f5878" />
+		<rect x={-600} y={1350} width={2400} height={900} fill="#F4F4F4" />
+		<rect x={-600} y={1348} width={2400} height={6} fill="#151515" />
 		{/* floor boards */}
 		{[1420, 1500, 1600, 1720].map((y) => (
-			<line key={y} x1={-600} x2={1800} y1={y} y2={y} stroke="#7a6180" strokeWidth={4} />
+			<line key={y} x1={-600} x2={1800} y1={y} y2={y} stroke="#d4d4d4" strokeWidth={4} />
 		))}
 		{/* window */}
 		<g>
-			<rect x={90} y={330} width={310} height={380} rx={14} fill="#0A1230" stroke={OL} strokeWidth={SW} />
-			<circle cx={300} cy={430} r={52} fill="#FFF3C4" />
-			<circle cx={322} cy={415} r={46} fill="#0A1230" />
+			<rect x={90} y={330} width={310} height={380} rx={14} fill="#151515" stroke={OL} strokeWidth={SW} />
+			<circle cx={300} cy={430} r={52} fill="#FFFFFF" />
+			<circle cx={322} cy={415} r={46} fill="#151515" />
 			{[[150, 400], [200, 560], [350, 600], [140, 640], [260, 360]].map(([x, y], i) => (
-				<circle key={i} cx={x} cy={y} r={4 + (i % 2) * 2} fill="#FFF3C4" opacity={0.6 + 0.4 * Math.sin(t * 2 + i)} />
+				<circle key={i} cx={x} cy={y} r={4 + (i % 2) * 2} fill="#FFFFFF" opacity={0.6 + 0.4 * Math.sin(t * 2 + i)} />
 			))}
 			<line x1={245} x2={245} y1={330} y2={710} stroke={OL} strokeWidth={SW} />
 			<line x1={90} x2={400} y1={520} y2={520} stroke={OL} strokeWidth={SW} />
-			<path d="M60 300 Q120 520 80 740 L150 740 Q190 520 140 300 Z" fill="#2F4A8a" stroke={OL} strokeWidth={SW} strokeLinejoin="round" />
-			<path d="M430 300 Q370 520 410 740 L340 740 Q300 520 350 300 Z" fill="#2F4A8a" stroke={OL} strokeWidth={SW} strokeLinejoin="round" />
-			<rect x={40} y={285} width={420} height={22} rx={11} fill="#5b4a6e" stroke={OL} strokeWidth={SW} />
+			<path d="M60 300 Q120 520 80 740 L150 740 Q190 520 140 300 Z" fill="#FFFFFF" stroke={OL} strokeWidth={SW} strokeLinejoin="round" />
+			<path d="M430 300 Q370 520 410 740 L340 740 Q300 520 350 300 Z" fill="#FFFFFF" stroke={OL} strokeWidth={SW} strokeLinejoin="round" />
+			<rect x={40} y={285} width={420} height={22} rx={11} fill="#FFFFFF" stroke={OL} strokeWidth={SW} />
 		</g>
 		{/* picture frame */}
-		<rect x={470} y={430} width={120} height={150} rx={8} fill="#E9773A" stroke={OL} strokeWidth={SW} />
+		<rect x={470} y={430} width={120} height={150} rx={8} fill="#FFFFFF" stroke={OL} strokeWidth={SW} />
 		<circle cx={530} cy={495} r={30} fill="#FBFBFB" stroke={OL} strokeWidth={4} />
 		<path d="M495 580 Q530 530 565 580" fill="#FBFBFB" stroke={OL} strokeWidth={4} />
 	</g>
@@ -119,7 +119,7 @@ const Hallway = ({st}) => {
 	const lit = st.hallLit;
 	return (
 		<g>
-			<polygon points={`${fx},${DY0} ${DX1},${DY0} ${DX1},${DY1} ${fx},${DY1}`} fill={mixC('#05060c', '#FFD98A', lit)} />
+			<polygon points={`${fx},${DY0} ${DX1},${DY0} ${DX1},${DY1} ${fx},${DY1}`} fill={mixC('#050505', '#FFFFFF', lit)} />
 		</g>
 	);
 };
@@ -132,12 +132,12 @@ const DoorPanel = ({st}) => {
 	const w = fx - DX0;
 	return (
 		<g>
-			<polygon points={pts} fill="#a68a6f" stroke={OL} strokeWidth={SW} strokeLinejoin="round" />
+			<polygon points={pts} fill="#FFFFFF" stroke={OL} strokeWidth={SW} strokeLinejoin="round" />
 			{w > 30 && (
 				<>
-					<rect x={DX0 + w * 0.15} y={DY0 + 60} width={w * 0.7} height={260} rx={8} fill="#957a61" stroke={OL} strokeWidth={4} />
-					<rect x={DX0 + w * 0.15} y={DY0 + 380} width={w * 0.7} height={280} rx={8} fill="#957a61" stroke={OL} strokeWidth={4} />
-					<circle cx={DX0 + w * 0.86} cy={DY0 + 360} r={14} fill="#FFC53D" stroke={OL} strokeWidth={4} />
+					<rect x={DX0 + w * 0.15} y={DY0 + 60} width={w * 0.7} height={260} rx={8} fill="#FFFFFF" stroke={OL} strokeWidth={4} />
+					<rect x={DX0 + w * 0.15} y={DY0 + 380} width={w * 0.7} height={280} rx={8} fill="#FFFFFF" stroke={OL} strokeWidth={4} />
+					<circle cx={DX0 + w * 0.86} cy={DY0 + 360} r={14} fill="#FFFFFF" stroke={OL} strokeWidth={4} />
 				</>
 			)}
 		</g>
@@ -145,7 +145,7 @@ const DoorPanel = ({st}) => {
 };
 
 const DoorFrame = () => (
-	<path d={`M${DX0 - 30} ${DY1} L${DX0 - 30} ${DY0 - 30} L${DX1 + 30} ${DY0 - 30} L${DX1 + 30} ${DY1} L${DX1} ${DY1} L${DX1} ${DY0} L${DX0} ${DY0} L${DX0} ${DY1} Z`} fill="#5b4a6e" stroke={OL} strokeWidth={SW} strokeLinejoin="round" />
+	<path d={`M${DX0 - 30} ${DY1} L${DX0 - 30} ${DY0 - 30} L${DX1 + 30} ${DY0 - 30} L${DX1 + 30} ${DY1} L${DX1} ${DY1} L${DX1} ${DY0} L${DX0} ${DY0} L${DX0} ${DY1} Z`} fill="#FFFFFF" stroke={OL} strokeWidth={SW} strokeLinejoin="round" />
 );
 
 const Eye = ({x, y, rx = 11, ry = 16, open = 1}) => (
@@ -171,9 +171,8 @@ const Kid = ({t, mood, look = 0, mouth = 'none', shake = 0}) => {
 	return (
 		<g transform={`translate(${sx},0)`}>
 			<circle cx={0} cy={0} r={r} fill="#FBFBFB" stroke={OL} strokeWidth={SW} />
-			<path d={`M${-r * 0.75} ${r * 0.45} A ${r} ${r} 0 0 0 ${r * 0.2} ${r * 0.98}`} fill="none" stroke="#e4e6ee" strokeWidth={22} opacity={0.6} />
-			<ellipse cx={-62} cy={28} rx={20} ry={11} fill="#F7A8B4" opacity={0.8} />
-			<ellipse cx={62} cy={28} rx={20} ry={11} fill="#F7A8B4" opacity={0.8} />
+			<path d={`M${-r * 0.75} ${r * 0.45} A ${r} ${r} 0 0 0 ${r * 0.2} ${r * 0.98}`} fill="none" stroke="#EDEDED" strokeWidth={22} opacity={0.7} />
+			
 			{happy ? (
 				<>
 					<path d={`M${-50 + look} -8 Q${-38 + look} -26 ${-26 + look} -8`} fill="none" stroke="#111" strokeWidth={7} strokeLinecap="round" />
@@ -195,7 +194,7 @@ const Kid = ({t, mood, look = 0, mouth = 'none', shake = 0}) => {
 					{mouth === 'flat' && <path d="M-12 42 L12 42" stroke="#111" strokeWidth={5} strokeLinecap="round" />}
 				</>
 			)}
-			{scared && <path d="M88 -70 q12 20 0 30 q-12 -10 0 -30" fill="#9BCFFD" stroke={OL} strokeWidth={3} />}
+			{scared && <path d="M88 -70 q12 20 0 30 q-12 -10 0 -30" fill="#FFFFFF" stroke={OL} strokeWidth={3} />}
 		</g>
 	);
 };
@@ -209,8 +208,8 @@ const Bed = ({t, st, kid}) => {
 	return (
 		<g>
 			{/* headboard */}
-			<rect x={40} y={960} width={70} height={520} rx={22} fill="#6b4f7a" stroke={OL} strokeWidth={SW} />
-			<rect x={60} y={1350} width={640} height={130} rx={18} fill="#5b4a6e" stroke={OL} strokeWidth={SW} />
+			<rect x={40} y={960} width={70} height={520} rx={22} fill="#FFFFFF" stroke={OL} strokeWidth={SW} />
+			<rect x={60} y={1350} width={640} height={130} rx={18} fill="#FFFFFF" stroke={OL} strokeWidth={SW} />
 			{/* pillow */}
 			<rect x={130} y={1090} width={330} height={130} rx={60} fill="#FBFBFB" stroke={OL} strokeWidth={SW} />
 			{/* kid head */}
@@ -218,14 +217,14 @@ const Bed = ({t, st, kid}) => {
 			{/* blanket */}
 			<path
 				d={`M95 ${top + 40} Q100 ${top} 150 ${top} L${hx - 170} ${top} C ${hx - 150} ${top - lump * 1.25 + sh} ${hx + 150} ${top - lump * 1.25 - sh} ${hx + 170} ${top} L700 ${top} Q735 ${top} 735 ${top + 40} L735 1420 L95 1420 Z`}
-				fill="#2F7FD8"
+				fill="#FFFFFF"
 				stroke={OL}
 				strokeWidth={SW}
 				strokeLinejoin="round"
 			/>
-			<path d={`M95 ${top + 60} L735 ${top + 60}`} stroke="#FBFBFB" strokeWidth={26} opacity={0.9} />
+			<path d={`M95 ${top + 60} L735 ${top + 60}`} stroke="#151515" strokeWidth={6} opacity={1} />
 			{[220, 400, 580].map((x) => (
-				<circle key={x} cx={x} cy={top + 150} r={18} fill="#FFE07A" stroke={OL} strokeWidth={3} />
+				<circle key={x} cx={x} cy={top + 150} r={10} fill="#151515" stroke={OL} strokeWidth={3} />
 			))}
 			{hide > 0.4 && hide < 0.9 && (
 				<g transform={`translate(${hx + 10},${top - 30})`}>
@@ -239,16 +238,16 @@ const Bed = ({t, st, kid}) => {
 
 const Nightstand = () => (
 	<g transform="translate(285,0)">
-		<rect x={705} y={1395} width={190} height={210} rx={14} fill="#a68a6f" stroke={OL} strokeWidth={SW} />
-		<rect x={725} y={1440} width={150} height={60} rx={8} fill="#957a61" stroke={OL} strokeWidth={4} />
-		<circle cx={800} cy={1470} r={8} fill="#FFC53D" stroke={OL} strokeWidth={3} />
+		<rect x={705} y={1395} width={190} height={210} rx={14} fill="#FFFFFF" stroke={OL} strokeWidth={SW} />
+		<rect x={725} y={1440} width={150} height={60} rx={8} fill="#FFFFFF" stroke={OL} strokeWidth={4} />
+		<circle cx={800} cy={1470} r={8} fill="#151515" stroke={OL} strokeWidth={3} />
 	</g>
 );
 
 const Phone = ({lit}) => (
 	<g transform="translate(285,0)">
 		<rect x={722} y={1272} width={66} height={124} rx={12} fill="#222" stroke={OL} strokeWidth={4} />
-		<rect x={728} y={1280} width={54} height={106} rx={7} fill={mixC('#1b2340', '#cfe9ff', lit)} />
+		<rect x={728} y={1280} width={54} height={106} rx={7} fill={mixC('#151515', '#FFFFFF', lit)} />
 	</g>
 );
 const ClockBox = ({lit, label}) => (
@@ -271,8 +270,8 @@ const Mom = ({t, glow}) => {
 			<path d="M62 990 Q120 1100 100 1180" fill="none" stroke={OL} strokeWidth={6} strokeLinecap="round" />
 			<circle cx={0} cy={705} r={40} fill="#FBFBFB" stroke={OL} strokeWidth={SW} />
 			<circle cx={0} cy={830} r={112} fill="#FBFBFB" stroke={OL} strokeWidth={SW} />
-			<ellipse cx={-58} cy={858} rx={18} ry={10} fill="#F7A8B4" opacity={0.8 * (1 - g)} />
-			<ellipse cx={58} cy={858} rx={18} ry={10} fill="#F7A8B4" opacity={0.8 * (1 - g)} />
+			<ellipse cx={-58} cy={858} rx={18} ry={10} fill="none" opacity={0} />
+			<ellipse cx={58} cy={858} rx={18} ry={10} fill="none" opacity={0} />
 			{g < 0.5 ? (
 				<>
 					<path d="M-50 818 Q-38 800 -26 818" fill="none" stroke="#111" strokeWidth={7} strokeLinecap="round" />
@@ -350,7 +349,7 @@ const NoteSlots = ({t, times, n, show, missing}) => {
 	if (show <= 0.01) return null;
 	return (
 		<g opacity={show} transform="translate(540,330)">
-			<rect x={-330} y={-80} width={660} height={160} rx={80} fill="#0A1230" opacity={0.7} />
+			<rect x={-330} y={-80} width={660} height={160} rx={80} fill="#FFFFFF" stroke={OL} strokeWidth={6} />
 			{Array.from({length: 5}, (_, i) => {
 				const x = -240 + i * 120;
 				const on = i < n ? clamp((t - times[i]) / 0.12) : 0;
@@ -366,9 +365,9 @@ const NoteSlots = ({t, times, n, show, missing}) => {
 					);
 				return (
 					<g key={i} transform={`translate(${x},0) scale(${pop})`}>
-						<circle r={44} fill={on > 0.5 ? '#FFE07A' : '#2a3560'} stroke={OL} strokeWidth={5} />
+						<circle r={44} fill={on > 0.5 ? '#151515' : '#FFFFFF'} stroke={OL} strokeWidth={5} />
 						<g transform="translate(-8,22) scale(0.75)">
-							<NoteGlyph x={0} y={0} color={on > 0.5 ? '#FBFBFB' : '#55618f'} />
+							<NoteGlyph x={0} y={0} color={on > 0.5 ? '#FFFFFF' : '#d0d0d0'} />
 						</g>
 					</g>
 				);
@@ -377,8 +376,8 @@ const NoteSlots = ({t, times, n, show, missing}) => {
 	);
 };
 
-const Outline = ({children, size, fill = '#fff', stroke = 14, ...p}) => (
-	<text fontFamily="Fredoka" fontWeight={700} fontSize={size} textAnchor="middle" paintOrder="stroke" stroke="#000" strokeWidth={stroke} strokeLinejoin="round" fill={fill} {...p}>
+const Outline = ({children, size, fill = '#fff', stroke = 14, stroke2, ...p}) => (
+	<text fontFamily="Fredoka" fontWeight={700} fontSize={size} textAnchor="middle" paintOrder="stroke" stroke={stroke2 ? '#fff' : '#000'} strokeWidth={stroke} strokeLinejoin="round" fill={fill} {...p}>
 		{children}
 	</text>
 );
@@ -399,16 +398,16 @@ const PhoneCard = ({t}) => {
 	};
 	return (
 		<g opacity={op} transform={`translate(540,${880 + y})`}>
-			<rect x={-270} y={-430} width={540} height={860} rx={70} fill="#1d1d24" stroke={OL} strokeWidth={8} />
-			<rect x={-245} y={-405} width={490} height={810} rx={52} fill="#0e1a3a" />
-			<text y={-290} textAnchor="middle" fontFamily="Fredoka" fontWeight={600} fontSize={96} fill="#e8f0ff">
+			<rect x={-270} y={-430} width={540} height={860} rx={70} fill="#FFFFFF" stroke={OL} strokeWidth={8} />
+			<rect x={-245} y={-405} width={490} height={810} rx={52} fill="#FFFFFF" stroke={OL} strokeWidth={4} />
+			<text y={-290} textAnchor="middle" fontFamily="Fredoka" fontWeight={600} fontSize={96} fill="#151515">
 				11:47
 			</text>
-			<text y={-230} textAnchor="middle" fontFamily="Fredoka" fontWeight={600} fontSize={32} fill="#9fb0d8">
+			<text y={-230} textAnchor="middle" fontFamily="Fredoka" fontWeight={600} fontSize={32} fill="#777777">
 				Tuesday night
 			</text>
 			<g transform={`translate(0,${-120 + 20 * (1 - easeOut((t - a - 0.15) / 0.3))})`}>
-				<rect x={-215} y={-20} width={430} height={300} rx={34} fill="#f3f5fb" />
+				<rect x={-215} y={-20} width={430} height={300} rx={34} fill="#FFFFFF" stroke={OL} strokeWidth={5} />
 				<circle cx={-160} cy={40} r={34} fill="#E2483D" />
 				<path d="M-160 56 l-20 -20 a12 12 0 0 1 20 -14 a12 12 0 0 1 20 14 z" fill="#fff" />
 				<text x={-110} y={36} fontFamily="Fredoka" fontWeight={700} fontSize={40} fill="#222">
@@ -526,7 +525,7 @@ export const Lullaby = () => {
 	const gapClip = `${fx},${DY0} ${DX1},${DY0} ${DX1},${DY1} ${fx},${DY1}`;
 
 	return (
-		<AbsoluteFill style={{background: '#05060c'}}>
+		<AbsoluteFill style={{background: '#ffffff'}}>
 			<Audio src={staticFile('mix.wav')} />
 			<svg width={1080} height={1920} viewBox="0 0 1080 1920" style={{position: 'absolute'}}>
 				<defs>
@@ -573,7 +572,7 @@ export const Lullaby = () => {
 					{st.hallLit > 0.01 && (
 						<g opacity={st.hallLit}>
 							<polygon points={`${fx},${DY1} ${DX1},${DY1} ${DX1 + 260},1750 ${fx - 380},1750`} fill="url(#cone)" style={{mixBlendMode: 'screen'}} />
-							<polygon points={gapClip} fill="#FFD98A" opacity={0.25} filter="url(#glow)" />
+							
 						</g>
 					)}
 					{st.hallLit > 0.01 && momOn && (
@@ -588,8 +587,8 @@ export const Lullaby = () => {
 					)}
 					{st.strip > 0.01 && (
 						<g opacity={st.strip}>
-							<rect x={DX0} y={DY1 - 6} width={DX1 - DX0} height={10} fill="#FFD98A" />
-							<rect x={DX0 - 40} y={DY1 - 30} width={DX1 - DX0 + 80} height={60} fill="#FFD98A" opacity={0.35} filter="url(#glow)" />
+							<rect x={DX0} y={DY1 - 6} width={DX1 - DX0} height={10} fill="#FFE07A" />
+							<rect x={DX0} y={DY1 - 7} width={DX1 - DX0} height={12} fill="none" stroke={OL} strokeWidth={3} />
 							{/* two feet shadows */}
 							<rect x={760} y={DY1 - 6} width={44} height={10} fill="#1a1208" opacity={t > 12.85 ? 1 : 0} />
 							<rect x={835} y={DY1 - 6} width={44} height={10} fill="#1a1208" opacity={t > 12.85 ? 1 : 0} />
@@ -601,33 +600,33 @@ export const Lullaby = () => {
 					{/* phone + clock glow */}
 					{phoneLit > 0.01 && (
 						<g opacity={phoneLit}>
-							<rect x={1013} y={1280} width={54} height={106} rx={7} fill="#cfe9ff" />
-							<rect x={975} y={1240} width={130} height={190} rx={40} fill="#9fd0ff" opacity={0.45} filter="url(#glow)" />
+							<rect x={1013} y={1280} width={54} height={106} rx={7} fill="#FFFFFF" />
+							<rect x={975} y={1240} width={130} height={190} rx={40} fill="#FFE07A" opacity={0.0} />
 						</g>
 					)}
 					<text x={1128} y={1376} textAnchor="middle" fontFamily="Fredoka" fontWeight={700} fontSize={30} fill="#ff4a3d" filter="url(#glow2)">
 						{t < 40.3 ? '11:47' : '2:00'}
 					</text>
 					{/* hum notes */}
-					<FloatNotes t={t} times={HUM5} from={[800, 980]} to={[330, 900]} color="#FFE07A" />
-					<FloatNotes t={t} times={HUM4A} from={[830, 1355]} to={[420, 1060]} color="#b9c6ff" wobble={1.6} />
-					<FloatNotes t={t} times={HUM4B} from={[815, 900]} to={[380, 880]} color="#FFE07A" wobble={1.6} />
+					<FloatNotes t={t} times={HUM5} from={[800, 980]} to={[330, 900]} color="#151515" />
+					<FloatNotes t={t} times={HUM4A} from={[830, 1355]} to={[420, 1060]} color="#E2483D" wobble={1.6} />
+					<FloatNotes t={t} times={HUM4B} from={[815, 900]} to={[380, 880]} color="#E2483D" wobble={1.6} />
 					{almost > 0.01 && (
 						<g transform={`translate(${300 + noise(t, 5) * 3},${1175 - 40 * almost})`}>
-							<NoteGlyph x={0} y={0} s={0.6 + 0.3 * almost} color="#FBFBFB" op={almost} rot={noise(t, 3) * 8} />
+							<NoteGlyph x={0} y={0} s={0.6 + 0.3 * almost} color="#151515" op={almost} rot={noise(t, 3) * 8} />
 						</g>
 					)}
 				</g>
 
 				{/* screen-space vignette + UI */}
-				<rect width={1080} height={1920} fill="url(#vig)" />
+				
 				{slots && <NoteSlots t={t} {...slots} />}
 				{t < 4.9 && (
 					<g opacity={clamp((4.7 - t) / 0.2)}>
-						<Outline x={540} y={300} size={150} stroke={22}>
+						<Outline x={540} y={300} size={150} stroke={22} fill="#151515" stroke2="w">
 							DON'T
 						</Outline>
-						<Outline x={540} y={450} size={150} stroke={22}>
+						<Outline x={540} y={450} size={150} stroke={22} fill="#151515" stroke2="w">
 							HUM <tspan fill="#E2483D">BACK</tspan>
 						</Outline>
 					</g>
