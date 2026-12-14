@@ -1,0 +1,112 @@
+{
+ "lines": [
+  {
+   "i": 0,
+   "start": 0.15,
+   "end": 4.478,
+   "text": "If your mom ever hums a lullaby from the hallway at night... don't hum back."
+  },
+  {
+   "i": 1,
+   "start": 4.978,
+   "end": 8.309,
+   "text": "Every night, my mom hummed the same song outside my door."
+  },
+  {
+   "i": 2,
+   "start": 8.609,
+   "end": 10.312,
+   "text": "Five notes. Always five."
+  },
+  {
+   "i": 3,
+   "start": 12.912,
+   "end": 14.578,
+   "text": "One night, it started again."
+  },
+  {
+   "i": 4,
+   "start": 14.778,
+   "end": 15.702,
+   "text": "But slower."
+  },
+  {
+   "i": 5,
+   "start": 15.852,
+   "end": 17.155,
+   "text": "And only four notes."
+  },
+  {
+   "i": 6,
+   "start": 20.735,
+   "end": 23.197,
+   "text": "Then it waited. Like it wanted me to finish it."
+  },
+  {
+   "i": 7,
+   "start": 23.547,
+   "end": 24.561,
+   "text": "I almost did."
+  },
+  {
+   "i": 8,
+   "start": 24.861,
+   "end": 26.088,
+   "text": "Then my phone lit up."
+  },
+  {
+   "i": 9,
+   "start": 26.338,
+   "end": 29.761,
+   "text": "A text from Mom. Stuck at work until two. Sleep tight."
+  },
+  {
+   "i": 10,
+   "start": 30.161,
+   "end": 31.306,
+   "text": "The humming stopped."
+  },
+  {
+   "i": 11,
+   "start": 31.706,
+   "end": 34.334,
+   "text": "And something, right against my door, whispered."
+  },
+  {
+   "i": 12,
+   "start": 34.684,
+   "end": 36.786,
+   "text": "Your turn."
+  },
+  {
+   "i": 13,
+   "start": 37.386,
+   "end": 39.905,
+   "text": "I hid under the blanket and didn't make a sound."
+  },
+  {
+   "i": 14,
+   "start": 40.405,
+   "end": 41.877,
+   "text": "At two, my mom came home."
+  },
+  {
+   "i": 15,
+   "start": 42.177,
+   "end": 44.429,
+   "text": "She opened my door, smiled, and hummed."
+  },
+  {
+   "i": 16,
+   "start": 47.229,
+   "end": 48.222,
+   "text": "Four notes."
+  }
+ ],
+ "events": {
+  "hum5": 10.511791666666667,
+  "hum4a": 17.3545,
+  "hum4b": 44.57925
+ },
+ "dur": 49.221875
+}
