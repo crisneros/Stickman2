@@ -1,0 +1,462 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  html, body { margin: 0; padding: 0; background: #000; overflow: hidden; }
+  svg { display: block; }
+  .cap { font-family: 'Inter', 'Inter Display', sans-serif; font-weight: 800; paint-order: stroke; stroke: #111; stroke-linejoin: round; }
+</style>
+</head>
+<body>
+<svg id="stage" width="1280" height="720" viewBox="0 0 1920 1080" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="wall" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#f4dcae"/><stop offset="1" stop-color="#e2b57c"/>
+    </linearGradient>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffd99a"/><stop offset=".55" stop-color="#f7a86e"/><stop offset="1" stop-color="#cf7588"/>
+    </linearGradient>
+    <linearGradient id="hall" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#9a7a5e"/><stop offset="1" stop-color="#5b4536"/>
+    </linearGradient>
+    <linearGradient id="floor" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#b9774a"/><stop offset="1" stop-color="#7d4a2c"/>
+    </linearGradient>
+    <linearGradient id="cab" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fbf1dc"/><stop offset="1" stop-color="#ead7b4"/>
+    </linearGradient>
+    <linearGradient id="lowcab" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#a9c3a8"/><stop offset="1" stop-color="#7f9d83"/>
+    </linearGradient>
+    <linearGradient id="counter" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#f3ece2"/><stop offset="1" stop-color="#d9cfc2"/>
+    </linearGradient>
+    <linearGradient id="cloth" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fff8e8"/><stop offset="1" stop-color="#f1e2c4"/>
+    </linearGradient>
+    <radialGradient id="lamp" cx=".5" cy="0" r=".75">
+      <stop offset="0" stop-color="#fff3c4" stop-opacity=".75"/><stop offset="1" stop-color="#fff3c4" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="vignette" cx=".5" cy=".5" r=".75">
+      <stop offset=".55" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#2a1208" stop-opacity=".55"/>
+    </radialGradient>
+    <radialGradient id="headShade" cx=".42" cy=".38" r=".7">
+      <stop offset=".6" stop-color="#ffffff"/><stop offset="1" stop-color="#e4e0f2"/>
+    </radialGradient>
+    <radialGradient id="angerFlush" cx=".5" cy=".1" r=".7">
+      <stop offset="0" stop-color="#ff3b3b" stop-opacity=".55"/><stop offset="1" stop-color="#ff3b3b" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="dots" width="90" height="60" patternUnits="userSpaceOnUse">
+      <circle cx="12" cy="10" r="5" fill="#f2a23a"/><circle cx="55" cy="22" r="4" fill="#e86a5a"/>
+      <circle cx="30" cy="45" r="4.5" fill="#f2c94c"/><circle cx="78" cy="50" r="3.5" fill="#f2a23a"/>
+    </pattern>
+    <filter id="soft" x="-5%" y="-5%" width="110%" height="110%"><feGaussianBlur stdDeviation="3"/></filter>
+    <filter id="softer" x="-5%" y="-5%" width="110%" height="110%"><feGaussianBlur stdDeviation="7"/></filter>
+    <filter id="drop" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="10" stdDeviation="10" flood-color="#3a1d0a" flood-opacity=".28"/>
+    </filter>
+  </defs>
+  <g id="cam"></g>
+  <g id="fx"></g>
+  <g id="ui"></g>
+</svg>
+
+<script>
+// ---------- helpers ----------
+const OL = '#2b1d6e';             // outline / ink colour
+const EYE = '#5a3aa8';            // iris colour
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const lerp = (a, b, k) => a + (b - a) * k;
+const ease = k => k < 0 ? 0 : k > 1 ? 1 : k * k * (3 - 2 * k);
+const easeOutBack = k => { k = clamp(k, 0, 1); const c = 1.9; return 1 + (c + 1) * Math.pow(k - 1, 3) + c * Math.pow(k - 1, 2); };
+const seg = (t, a, b) => ease((t - a) / (b - a));
+function blinkAmt(t, phase) {          // 0 open .. 1 closed
+  const p = (t + phase) % 3.7;
+  return p < 0.07 ? p / 0.07 : p < 0.14 ? 1 - (p - 0.07) / 0.07 : 0;
+}
+
+// ---------- background (static, built once) ----------
+function background() {
+  let s = '';
+  s += `<rect x="-200" y="-200" width="2320" height="1500" fill="url(#wall)"/>`;
+  // hallway door on the left
+  s += `<rect x="110" y="90" width="360" height="840" fill="url(#hall)"/>`;
+  s += `<rect x="110" y="90" width="360" height="840" fill="none" stroke="#fbf1dc" stroke-width="26"/>`;
+  s += `<rect x="160" y="300" width="40" height="560" fill="#000" opacity=".12"/>`;
+  // wall clock
+  s += `<circle cx="960" cy="150" r="58" fill="#fffaf0" stroke="#8a5a32" stroke-width="10"/>`;
+  s += `<line x1="960" y1="150" x2="960" y2="112" stroke="#333" stroke-width="6" stroke-linecap="round"/>`;
+  s += `<line x1="960" y1="150" x2="988" y2="162" stroke="#333" stroke-width="6" stroke-linecap="round"/>`;
+  // upper cabinets
+  for (let i = 0; i < 4; i++) {
+    const x = 560 + i * 150;
+    if (i === 2) continue;
+    s += `<rect x="${x}" y="230" width="140" height="250" rx="8" fill="url(#cab)" stroke="#d8c29c" stroke-width="4"/>`;
+    s += `<rect x="${x + (i % 2 ? 18 : 108)}" y="420" width="14" height="40" rx="6" fill="#c9a24a"/>`;
+  }
+  for (let i = 0; i < 2; i++) {
+    const x = 1110 + i * 150;
+    s += `<rect x="${x}" y="230" width="140" height="250" rx="8" fill="url(#cab)" stroke="#d8c29c" stroke-width="4"/>`;
+    s += `<rect x="${x + (i % 2 ? 18 : 108)}" y="420" width="14" height="40" rx="6" fill="#c9a24a"/>`;
+  }
+  // under-cabinet light strip
+  s += `<rect x="560" y="482" width="850" height="10" fill="#fff6d0" opacity=".9"/>`;
+  // window on the right
+  s += `<rect x="1470" y="140" width="400" height="430" fill="url(#sky)"/>`;
+  s += `<ellipse cx="1560" cy="520" rx="130" ry="90" fill="#6f9a52" opacity=".85"/>`;
+  s += `<ellipse cx="1760" cy="500" rx="140" ry="110" fill="#5e8a46" opacity=".85"/>`;
+  s += `<rect x="1470" y="140" width="400" height="430" fill="none" stroke="#fbf1dc" stroke-width="22"/>`;
+  s += `<line x1="1670" y1="140" x2="1670" y2="570" stroke="#fbf1dc" stroke-width="14"/>`;
+  s += `<line x1="1470" y1="355" x2="1870" y2="355" stroke="#fbf1dc" stroke-width="14"/>`;
+  // plant on the counter
+  s += `<rect x="1300" y="560" width="70" height="60" rx="10" fill="#f6f0e6" stroke="#cfc4b4" stroke-width="4"/>`;
+  s += `<ellipse cx="1310" cy="535" rx="38" ry="22" fill="#4f8a3c" transform="rotate(-30 1310 535)"/>`;
+  s += `<ellipse cx="1360" cy="530" rx="38" ry="22" fill="#5d9c46" transform="rotate(30 1360 530)"/>`;
+  s += `<ellipse cx="1335" cy="510" rx="22" ry="38" fill="#69a84f"/>`;
+  // counter + lower cabinets
+  s += `<rect x="450" y="610" width="1500" height="40" fill="url(#counter)"/>`;
+  s += `<rect x="450" y="650" width="1500" height="300" fill="url(#lowcab)"/>`;
+  for (let i = 0; i < 9; i++) s += `<line x1="${450 + i * 170}" y1="650" x2="${450 + i * 170}" y2="950" stroke="#6f8c73" stroke-width="5"/>`;
+  // floor
+  s += `<rect x="-200" y="930" width="2320" height="400" fill="url(#floor)"/>`;
+  for (let i = 0; i < 14; i++) s += `<line x1="${-200 + i * 180}" y1="930" x2="${-400 + i * 230}" y2="1300" stroke="#6a3c22" stroke-width="4" opacity=".5"/>`;
+  // warm light + vignette
+  s += `<rect x="-200" y="-200" width="2320" height="1500" fill="url(#lamp)"/>`;
+  return `<g filter="url(#soft)">${s}</g>`;
+}
+
+// ---------- characters ----------
+const HAIR = {
+  messy: `M -158 25 C -172 -125 -92 -178 0 -176 C 92 -178 172 -125 158 25 L 142 -50 L 112 -84 L 82 -62 L 52 -100 L 16 -70 L -20 -104 L -56 -70 L -90 -98 L -116 -60 L -142 -62 Z`,
+  sweep: `M -160 30 C -176 -130 -90 -182 10 -176 C 110 -172 176 -110 160 30 C 150 -50 125 -90 80 -108 C 20 -86 -50 -96 -110 -66 C -135 -46 -150 -10 -160 30 Z`,
+  long:  `M -162 40 C -178 -130 -95 -182 0 -178 C 95 -182 178 -130 162 40 C 140 -40 90 -82 20 -96 C -20 -70 -90 -70 -130 -30 Z`,
+};
+const HAIR_BACK = {
+  sweep: `<ellipse cx="150" cy="-90" rx="62" ry="98" transform="rotate(30 150 -90)"/>`,   // ponytail
+  long:  `<path d="M -175 -40 C -200 120 -190 260 -150 330 L 150 330 C 190 260 200 120 175 -40 Z"/>`,
+  messy: '',
+};
+
+function eye(x, y, w, h, look, blink, kind, lid = 0) {
+  const hh = h * (1 - blink);
+  let s = '';
+  if (blink > 0.85) return `<path d="M ${x - w / 2} ${y} Q ${x} ${y + 10} ${x + w / 2} ${y}" stroke="${OL}" stroke-width="7" fill="none" stroke-linecap="round"/>`;
+  if (kind === 'round') s += `<ellipse cx="${x}" cy="${y}" rx="${w / 2}" ry="${hh / 2}" fill="${EYE}" stroke="${OL}" stroke-width="5"/>`;
+  else s += `<path d="M ${x - w / 2} ${y} Q ${x} ${y - hh * (1 - lid)} ${x + w / 2} ${y} Q ${x} ${y + hh * 0.75} ${x - w / 2} ${y} Z" fill="${EYE}" stroke="${OL}" stroke-width="5"/>`;
+  if (lid > 0) s += `<path d="M ${x - w / 2 - 6} ${y + 2} Q ${x} ${y - hh * (1 - lid) - 2} ${x + w / 2 + 6} ${y + 2}" stroke="${OL}" stroke-width="10" fill="none" stroke-linecap="round"/>`;
+  const hx = x + look * w * 0.18 - w * 0.12, hy = y - hh * (lid ? 0.02 : 0.18);
+  s += `<circle cx="${hx}" cy="${hy}" r="${Math.max(3, w * 0.13)}" fill="#fff"/>`;
+  s += `<circle cx="${hx + w * 0.2}" cy="${hy + hh * 0.25}" r="${Math.max(2, w * 0.06)}" fill="#fff" opacity=".8"/>`;
+  return s;
+}
+
+// expression presets: eye shape + brows (inner y, outer y) + mouth
+function face(st, t) {
+  const e = st.expr, look = st.look || 0, bl = st.blink || 0;
+  let s = '';
+  let ew = 64, eh = 38, kind = 'almond', bi = -52, bo = -50, lid = 0;
+  if (e === 'scared')     { ew = 58; eh = 64; kind = 'round'; bi = -82; bo = -58; }
+  if (e === 'angry')      { ew = 66; eh = 30; bi = -26; bo = -70; }
+  if (e === 'determined') { ew = 66; eh = 36; bi = -38; bo = -54; lid = 0.42; }
+  if (e === 'smug')       { ew = 62; eh = 32; bi = -50; bo = -58; lid = 0.5; }
+  const ex = 56, ox = look * 10, ey = 12;
+  s += eye(-ex + ox, ey, ew, eh, look, bl, kind, lid);
+  s += eye(ex + ox, ey, ew, eh, look, bl, kind, lid);
+  // brows
+  for (const sx of [-1, 1]) {
+    s += `<path d="M ${sx * 22} ${bi} Q ${sx * 55} ${(bi + bo) / 2 - 6} ${sx * 92} ${bo}" stroke="${OL}" stroke-width="14" fill="none" stroke-linecap="round"/>`;
+  }
+  // mouth
+  const m = st.mouth || 0;           // 0 closed .. 1 wide
+  const my = 88;
+  if (e === 'scared') {
+    const rx = 16 + m * 8 + Math.sin(t * 40) * 1.5, ry = 20 + m * 14;
+    s += `<ellipse cx="0" cy="${my + 4}" rx="${rx}" ry="${ry}" fill="#3a1630" stroke="${OL}" stroke-width="6"/>`;
+  } else if (e === 'angry') {
+    const h = 10 + m * 46;
+    s += `<path d="M -48 ${my - 6} L 48 ${my - 6} L 38 ${my + h} L -38 ${my + h} Z" fill="#3a1630" stroke="${OL}" stroke-width="6" stroke-linejoin="round"/>`;
+    if (h > 24) s += `<ellipse cx="0" cy="${my + h - 6}" rx="24" ry="${Math.min(12, h / 3)}" fill="#ff7a8a"/>`;
+    s += `<rect x="-38" y="${my - 4}" width="76" height="9" fill="#fff"/>`;
+  } else if (m > 0.05) {
+    const h = 8 + m * 34;
+    s += `<path d="M -32 ${my} Q 0 ${my - 8} 32 ${my} Q 0 ${my + h} -32 ${my} Z" fill="#3a1630" stroke="${OL}" stroke-width="6"/>`;
+    if (h > 18) s += `<ellipse cx="0" cy="${my + h * 0.45}" rx="14" ry="${h * 0.2}" fill="#ff7a8a"/>`;
+  } else if (e === 'determined') {
+    s += `<path d="M -30 ${my} L 30 ${my - 2}" stroke="${OL}" stroke-width="8" stroke-linecap="round"/>`;
+  } else if (e === 'smug') {
+    s += `<path d="M -30 ${my} Q 10 ${my + 12} 36 ${my - 10}" stroke="${OL}" stroke-width="8" fill="none" stroke-linecap="round"/>`;
+  } else {
+    s += `<path d="M -26 ${my} Q 0 ${my + 14} 26 ${my}" stroke="${OL}" stroke-width="8" fill="none" stroke-linecap="round"/>`;
+  }
+  // tears
+  if (st.tears) {
+    const k = st.tears;
+    for (const sx of [-1, 1]) {
+      const cx = sx * (56 + 6);
+      s += `<path d="M ${cx - 10} ${ey + 22} Q ${cx - 16} ${ey + 22 + 120 * k} ${cx} ${ey + 22 + 130 * k} Q ${cx + 16} ${ey + 22 + 120 * k} ${cx + 10} ${ey + 22} Z" fill="#7fd0ff" stroke="#3b8fd6" stroke-width="4" opacity=".9"/>`;
+      // falling drop
+      const p = (t * 1.6 + (sx > 0 ? 0.5 : 0)) % 1;
+      s += `<ellipse cx="${cx + sx * 6}" cy="${ey + 160 + p * 160}" rx="9" ry="13" fill="#7fd0ff" stroke="#3b8fd6" stroke-width="3" opacity="${k * (1 - p)}"/>`;
+    }
+  }
+  if (st.sweat) s += `<path d="M 110 -110 Q 96 -80 110 -70 Q 124 -80 110 -110 Z" fill="#9fe0ff" stroke="#3b8fd6" stroke-width="4"/>`;
+  if (e === 'angry') s += `<circle r="150" fill="url(#angerFlush)"/>`;
+  if (st.anger) {   // cartoon anger vein
+    s += `<g transform="translate(-112 -118) rotate(-15)" stroke="#e8343a" stroke-width="9" fill="none" stroke-linecap="round">
+      <path d="M -24 -6 Q -8 -8 -6 -24"/><path d="M 6 -24 Q 8 -8 24 -6"/><path d="M 24 6 Q 8 8 6 24"/><path d="M -6 24 Q -8 8 -24 6"/></g>`;
+  }
+  return s;
+}
+
+function mitten(x, y, rot, sc = 1) {
+  return `<g transform="translate(${x} ${y}) rotate(${rot}) scale(${sc})">
+    <path d="M -34 -10 C -38 -44 30 -46 34 -12 C 38 18 22 36 0 36 C -22 36 -36 20 -34 -10 Z" fill="#fff" stroke="${OL}" stroke-width="7"/>
+    <path d="M 26 -6 C 46 -16 58 4 42 16 C 36 20 30 18 28 14" fill="#fff" stroke="${OL}" stroke-width="7"/>
+    <path d="M -12 -30 L -12 -6 M 4 -32 L 4 -6" stroke="#c9c4de" stroke-width="5" stroke-linecap="round"/>
+  </g>`;
+}
+
+function sleeve(x1, y1, x2, y2, col) {
+  const mx = (x1 + x2) / 2 + (x1 < 0 ? -30 : 30), my = (y1 + y2) / 2;
+  const d = `M ${x1} ${y1} Q ${mx} ${my} ${x2} ${y2}`;
+  return `<path d="${d}" stroke="${OL}" stroke-width="84" fill="none" stroke-linecap="round"/>
+          <path d="${d}" stroke="${col}" stroke-width="68" fill="none" stroke-linecap="round"/>`;
+}
+
+// returns {body, hands} so hands can be layered over the table
+function character(c, st, t) {
+  const bob = Math.sin(t * 2.2 + c.phase) * 5 + (st.jump || 0);
+  const shake = st.shake ? Math.sin(t * 55) * st.shake : 0;
+  const tilt = st.tilt || 0;
+  let back = '', front = '';
+  // hair behind head
+  const hb = HAIR_BACK[c.hair];
+  // body / hoodie
+  let body = '';
+  if (c.legs) {
+    body += `<path d="M -120 300 L -130 700 L -20 700 L 0 380 L 20 700 L 130 700 L 120 300 Z" fill="${c.pants}" stroke="${OL}" stroke-width="8" stroke-linejoin="round"/>`;
+  }
+  body += `<path d="M -150 -20 Q -178 0 -188 90 L -198 330 L 198 330 L 188 90 Q 178 0 150 -20 Q 0 24 -150 -20 Z" fill="${c.top}" stroke="${OL}" stroke-width="8" stroke-linejoin="round"/>`;
+  body += `<path d="M -120 -16 Q 0 60 120 -16 Q 0 18 -120 -16 Z" fill="${c.topDark}" stroke="${OL}" stroke-width="6"/>`;
+  if (c.strings) {
+    body += `<path d="M -34 30 L -38 120 M 34 30 L 38 120" stroke="${c.strings}" stroke-width="12" stroke-linecap="round"/>`;
+    body += `<path d="M -34 30 L -38 120 M 34 30 L 38 120" stroke="${OL}" stroke-width="3" stroke-linecap="round" opacity=".5"/>`;
+  }
+  if (c.pocket) body += `<path d="M -110 230 L 110 230 L 90 320 L -90 320 Z" fill="${c.topDark}" stroke="${OL}" stroke-width="6" opacity=".9"/>`;
+  // arms per pose
+  const arms = {
+    table:  [[-150, 30, -95, 250, -10], [150, 30, 95, 250, 10]],
+    reach:  [[-150, 30, -95, 250, -10], [150, 30, 70 + 160 * (st.reach || 0), 240 - 30 * (st.reach || 0), 20]],
+    cheeks: [[-150, 30, -150, -150, 160], [150, 30, 150, -150, 200]],
+    sides:  [[-150, 30, -205, 300, 0], [150, 30, 205, 300, 0]],
+    hips:   [[-150, 30, -150, 250, 90], [150, 30, 150, 250, -90]],
+    chest:  [[-150, 30, -95, 250, -10], [150, 30, 20, 140, -60]],
+  }[st.pose || 'table'];
+  let armSvg = '', handSvg = '';
+  for (const [x1, y1, x2, y2, r] of arms) {
+    armSvg += sleeve(x1, y1, x2, y2, c.top);
+    if (['table', 'reach'].includes(st.pose || 'table') || (st.pose === 'chest' && x2 < 0)) handSvg += sleeve(x2 * 0.92, y2 - 60, x2, y2 - 6, c.top);
+    handSvg += mitten(x2, y2 + 10, r, 1.05);
+  }
+  // head
+  let head = `<g transform="translate(${shake} ${-175 + bob * 0.6}) rotate(${tilt})">`;
+  head += `<circle r="150" fill="url(#headShade)" stroke="${OL}" stroke-width="9"/>`;
+  head += face(st, t);
+  head += `<path d="${HAIR[c.hair]}" fill="${c.hairCol}" stroke="${OL}" stroke-width="8" stroke-linejoin="round"/>`;
+  head += `</g>`;
+  const T = `translate(${c.x + shake * 0.4} ${c.y + bob}) scale(${c.s})`;
+  const handsOnTop = (st.pose || 'table') === 'table' || st.pose === 'reach' || st.pose === 'chest';
+  const hairBack = hb ? `<g transform="translate(${shake} ${-175 + bob * 0.6}) rotate(${tilt})" fill="${c.hairCol}" stroke="${OL}" stroke-width="8">${hb}</g>` : '';
+  back = `<g transform="${T}" filter="url(#drop)">${hairBack}${body}${armSvg}${head}${handsOnTop ? '' : handSvg}</g>`;
+  front = handsOnTop ? `<g transform="${T}">${handSvg}</g>` : '';
+  return { back, front };
+}
+
+// cast — all original designs
+const YOU = { x: 1190, y: 560, s: 0.95, phase: 0.0, hair: 'sweep', hairCol: '#4a2a1c', top: '#f0b23a', topDark: '#c98a1e', strings: '#fff4d6', pocket: true };
+const BRO = { x: 720,  y: 620, s: 0.78, phase: 1.3, hair: 'messy', hairCol: '#a5683a', top: '#3fa36b', topDark: '#2b7a4e', strings: '#d9ffe8', pocket: true };
+const MOM = { x: 285,  y: 400, s: 0.86, phase: 2.1, hair: 'long',  hairCol: '#b4492a', top: '#8a5cc8', topDark: '#6a3fa6', legs: true, pants: '#2f3e6e' };
+
+// ---------- props ----------
+function table() {
+  return `<path d="M -100 780 L 2020 780 L 2020 1200 L -100 1200 Z" fill="url(#cloth)"/>
+          <path d="M -100 780 L 2020 780 L 2020 1200 L -100 1200 Z" fill="url(#dots)" opacity=".85"/>
+          <path d="M -100 780 L 2020 780" stroke="#e6d2ad" stroke-width="6"/>
+          <ellipse cx="1560" cy="850" rx="140" ry="40" fill="#c98a4a" stroke="#8a5a2e" stroke-width="6"/>
+          <circle cx="1520" cy="825" r="34" fill="#f07a3a" stroke="#a8461c" stroke-width="5"/>
+          <circle cx="1585" cy="820" r="34" fill="#f2c94c" stroke="#b08a1e" stroke-width="5"/>
+          <circle cx="1610" cy="842" r="30" fill="#8cc152" stroke="#5a8a2a" stroke-width="5"/>`;
+}
+function mug(x, y, rot, sc = 1) {
+  return `<g transform="translate(${x} ${y}) rotate(${rot}) scale(${sc})" filter="url(#drop)">
+    <path d="M 40 -40 C 90 -40 90 20 40 20" stroke="${OL}" stroke-width="22" fill="none"/>
+    <path d="M 40 -40 C 90 -40 90 20 40 20" stroke="#fff" stroke-width="10" fill="none"/>
+    <path d="M -45 -70 L 45 -70 L 40 40 Q 0 52 -40 40 Z" fill="#fff" stroke="${OL}" stroke-width="7" stroke-linejoin="round"/>
+    <ellipse cx="0" cy="-70" rx="45" ry="10" fill="#f3e9ff" stroke="${OL}" stroke-width="6"/>
+    <path d="M 0 -12 C -22 -34 -30 -8 0 12 C 30 -8 22 -34 0 -12 Z" fill="#e8343a"/>
+  </g>`;
+}
+function shards(k, x0, y0) {   // k: 0..1 progress of burst (screen space)
+  let s = '';
+  const N = 14;
+  for (let i = 0; i < N; i++) {
+    const a = -Math.PI * (0.1 + 0.8 * (i / (N - 1)));
+    const v = 520 + (i * 137 % 260);
+    const x = x0 + Math.cos(a) * v * k;
+    const y = y0 + Math.sin(a) * v * k + 900 * k * k;
+    const r = (i * 53) % 360 + k * 720;
+    const sz = 16 + (i * 7) % 18;
+    s += `<path transform="translate(${x} ${y}) rotate(${r})" d="M 0 ${-sz} L ${sz * 0.8} ${sz * 0.5} L ${-sz * 0.7} ${sz * 0.6} Z" fill="${i % 4 === 0 ? '#e8343a' : '#fff'}" stroke="${OL}" stroke-width="4" opacity="${1 - k * 0.6}"/>`;
+  }
+  return s;
+}
+function burstText(txt, x, y, k, size = 150, rot = -8) {
+  const sc = easeOutBack(k * 2.2);
+  return `<g transform="translate(${x} ${y}) rotate(${rot}) scale(${sc})" opacity="${k > 0.8 ? (1 - k) * 5 : 1}">
+    <text class="cap" text-anchor="middle" font-size="${size}" fill="#ffd400" stroke-width="22">${txt}</text></g>`;
+}
+
+// ---------- captions ----------
+function caption(lines, t, a, b) {
+  if (t < a || t > b) return '';
+  const k = clamp((t - a) / 0.18, 0, 1), out = clamp((b - t) / 0.15, 0, 1);
+  const sc = 0.85 + 0.15 * easeOutBack(k);
+  let s = `<g transform="translate(960 ${lines.length > 1 ? 905 : 960}) scale(${sc})" opacity="${Math.min(k, out)}">`;
+  lines.forEach((ln, i) => {
+    s += `<text class="cap" text-anchor="middle" y="${i * 82}" font-size="68" stroke-width="16" fill="#fff">`;
+    for (const part of ln) s += `<tspan fill="${part[1] ? '#ffd400' : '#fff'}">${part[0]}</tspan>`;
+    s += `</text>`;
+  });
+  return s + `</g>`;
+}
+const CAPS = [
+  [0.3, 3.2,  [[['Imagine your '], ['little brother', 1]], [['just broke '], ["Mom's favorite mug.", 1]]]],
+  [3.9, 6.4,  [[['The one she\'s had since'], []], [['before you were '], ['born.', 1]]]],
+  [6.7, 10.3, [[['He\'s '], ['shaking.', 1]], [['He knows exactly what\'s coming.']]]],
+  [11.3, 14.8,[[['"WHO BROKE MY MUG?!"', 1]]]],
+  [15.2, 17.4,[[['You could stay quiet.']], [['Nobody would ever '], ['know.', 1]]]],
+  [17.6, 19.6,[[['But then you hear yourself say...']]]],
+  [20.0, 22.9,[[['"It was ', 1], ['me.', 1], ['"', 1]]]],
+];
+
+// ---------- shot list ----------
+const DUR = 25.5;
+function cameraFor(t) {
+  if (t < 6.5)  { const k = t / 6.5;          return { cx: lerp(960, 930, k), cy: lerp(560, 560, k), z: lerp(1.0, 1.1, k) }; }
+  if (t < 10.5) { const k = (t - 6.5) / 4;    return { cx: 720, cy: lerp(470, 465, k), z: lerp(2.35, 2.6, k) }; }
+  if (t < 15)   { const k = (t - 10.5) / 4.5; return { cx: lerp(760, 720, k), cy: 540, z: lerp(1.12, 1.2, k) }; }
+  if (t < 19.5) { const k = (t - 15) / 4.5;   return { cx: 1190, cy: lerp(430, 420, k), z: lerp(2.2, 2.55, k) }; }
+  { const k = clamp((t - 19.5) / 3.5, 0, 1);  return { cx: 1190, cy: 410, z: lerp(2.9, 3.15, ease(k)) }; }
+}
+
+function render(t) {
+  const cam = cameraFor(t);
+  // impact shake on the crash
+  const sh = t > 3.35 && t < 3.9 ? (1 - (t - 3.35) / 0.55) * 18 : 0;
+  const sx = Math.sin(t * 90) * sh, sy = Math.cos(t * 77) * sh;
+  const stage = document.getElementById('cam');
+  const fx = document.getElementById('fx');
+  const ui = document.getElementById('ui');
+
+  // --- states ---
+  const crash = t >= 3.35;
+  const jumpK = t > 3.35 && t < 3.8 ? Math.sin((t - 3.35) / 0.45 * Math.PI) * -26 : 0;
+  const momIn = seg(t, 10.6, 11.2);
+  const momTalking = t > 11.3 && t < 14.0;
+  const momMouth = momTalking ? 0.5 + 0.5 * Math.abs(Math.sin(t * 13)) : 0.15;
+
+  const bro = {
+    expr: t < 3.35 ? 'neutral' : 'scared',
+    pose: t < 1.4 ? 'table' : t < 3.35 ? 'reach' : (t < 10.5 ? 'cheeks' : 'table'),
+    reach: seg(t, 1.4, 2.6),
+    look: t < 3.35 ? 0.6 : t > 11 && t < 15 ? -1 : 0,
+    blink: blinkAmt(t, 1.1),
+    jump: jumpK,
+    shake: t > 3.6 && t < 15 ? 2.2 : 0,
+    tears: t > 6.6 ? clamp((t - 6.6) / 1.2, 0, 1) : 0,
+    sweat: t > 3.6 && t < 6.6,
+  };
+  let youExpr = 'neutral';
+  if (t > 3.35) youExpr = 'scared';
+  if (t > 16.8) youExpr = 'determined';
+  const youSpeaking = t > 20.0 && t < 20.9;
+  const you = {
+    expr: youExpr,
+    pose: t > 19.6 ? 'chest' : 'table',
+    look: t < 3.35 ? -0.6 : t > 11 && t < 15 ? -1 : (t > 15 && t < 16.6 ? -1 : 0),
+    blink: blinkAmt(t, 0.3),
+    jump: jumpK * 0.8,
+    mouth: youSpeaking ? 0.4 + 0.6 * Math.abs(Math.sin(t * 12)) : (t > 3.35 && t < 6.5 ? 0.5 : 0),
+    sweat: t > 15.5 && t < 16.8,
+  };
+  const mom = {
+    expr: 'angry', pose: 'hips', look: 1, blink: blinkAmt(t, 2.4), mouth: momMouth,
+    anger: true, shake: momTalking ? 2 : 0,
+  };
+
+  // --- build scene ---
+  let s = background();
+  if (momIn > 0) {
+    const m = Object.assign({}, MOM, { x: lerp(-120, MOM.x, momIn) });
+    s += `<g opacity="${momIn}">${character(m, mom, t).back}</g>`;
+  }
+  const B = character(BRO, bro, t), Y = character(YOU, you, t);
+  s += B.back + Y.back;
+  s += table();
+  // mug
+  if (t < 3.35) {
+    let mx = 930, my = 800, mr = 0, msc = 1;
+    if (t > 2.45) { const k = (t - 2.45) / 0.9; mx += 60 * k; my += 420 * k * k; mr = 110 * k; msc = 1 + 0.6 * k; }
+    else if (t > 2.2) { mr = Math.sin((t - 2.2) * 40) * 6; }
+    s += mug(mx, my, mr, msc);
+  } else if (t < 6.5) {
+    // no mug left on the table
+  }
+  s += B.front + Y.front;
+
+  const z = cam.z;
+  stage.setAttribute('transform', `translate(${960 + sx} ${540 + sy}) scale(${z}) translate(${-cam.cx} ${-cam.cy})`);
+  stage.innerHTML = s;
+
+  // screen-space effects
+  let f = '';
+  if (t > 3.35 && t < 4.6) {
+    const k = (t - 3.35) / 1.25;
+    f += shards(k, 1000, 1120);
+    f += burstText('CRASH!', 1000, 330, k, 190, -7);
+  }
+  // flash on cuts
+  for (const c of [6.5, 10.5, 15, 19.5]) if (t > c && t < c + 0.08) f += `<rect width="1920" height="1080" fill="#fff" opacity="${0.35 * (1 - (t - c) / 0.08)}"/>`;
+  // speed lines on "It was me."
+  if (t > 19.9 && t < 21.0) {
+    const k = (t - 19.9) / 1.1;
+    for (let i = 0; i < 28; i++) {
+      const a = i / 28 * Math.PI * 2 + i;
+      const r1 = 620 - k * 60, r2 = 1200;
+      f += `<line x1="${960 + Math.cos(a) * r1}" y1="${540 + Math.sin(a) * r1 * 0.75}" x2="${960 + Math.cos(a) * r2}" y2="${540 + Math.sin(a) * r2}" stroke="#fff" stroke-width="${6 + (i % 3) * 4}" opacity="${0.55 * (1 - k)}"/>`;
+    }
+  }
+  f += `<rect width="1920" height="1080" fill="url(#vignette)"/>`;
+  fx.innerHTML = f;
+
+  // captions + end card
+  let u = '';
+  for (const [a, b, lines] of CAPS) u += caption(lines, t, a, b);
+  if (t > 23) {
+    const k = clamp((t - 23) / 0.5, 0, 1);
+    u += `<rect width="1920" height="1080" fill="#14082e" opacity="${0.85 * k}"/>`;
+    const p = easeOutBack(clamp((t - 23.3) / 0.5, 0, 1));
+    u += `<g transform="translate(960 470) scale(${p}) rotate(-3)">
+            <text class="cap" text-anchor="middle" font-size="120" stroke-width="26" fill="#fff">WHAT IF YOU</text>
+            <text class="cap" text-anchor="middle" y="150" font-size="150" stroke-width="30" fill="#ffd400">TOOK THE BLAME?</text>
+          </g>`;
+  }
+  ui.innerHTML = u;
+}
+window.render = render;
+window.DUR = DUR;
+render(0);
+</script>
+</body>
+</html>
