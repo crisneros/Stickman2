@@ -1,0 +1,375 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  html, body { margin: 0; padding: 0; background: #000; overflow: hidden; }
+  svg { display: block; }
+  .cap { font-family: 'Inter', 'Inter Display', sans-serif; font-weight: 800; paint-order: stroke; stroke: #111; stroke-linejoin: round; }
+  .th  { font-family: 'Inter', sans-serif; font-weight: 700; fill: #23232b; }
+</style>
+</head>
+<body>
+<svg id="stage" width="1280" height="720" viewBox="0 0 1920 1080" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <!-- glossy black ball (heads + hands) -->
+    <radialGradient id="ball" cx=".38" cy=".32" r=".75">
+      <stop offset="0" stop-color="#3a3a44"/><stop offset=".45" stop-color="#16161b"/><stop offset="1" stop-color="#050507"/>
+    </radialGradient>
+    <linearGradient id="wall" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#e9eef0"/><stop offset="1" stop-color="#d6dee2"/>
+    </linearGradient>
+    <linearGradient id="board" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#3f6b5a"/><stop offset="1" stop-color="#2f5446"/>
+    </linearGradient>
+    <linearGradient id="skyw" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#9fd0ef"/><stop offset="1" stop-color="#d8eef8"/>
+    </linearGradient>
+    <linearGradient id="floor" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#bfc6c9"/><stop offset="1" stop-color="#9ea7ab"/>
+    </linearGradient>
+    <linearGradient id="desk" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#e3c9a0"/><stop offset="1" stop-color="#cfae7e"/>
+    </linearGradient>
+    <radialGradient id="vignette" cx=".5" cy=".5" r=".78">
+      <stop offset=".6" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".35"/>
+    </radialGradient>
+    <radialGradient id="blush" cx=".5" cy=".5" r=".5">
+      <stop offset="0" stop-color="#ff6fa5" stop-opacity=".95"/><stop offset="1" stop-color="#ff6fa5" stop-opacity="0"/>
+    </radialGradient>
+    <filter id="sh" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="6" stdDeviation="6" flood-color="#1c2a33" flood-opacity=".25"/>
+    </filter>
+  </defs>
+  <g id="cam"></g>
+  <g id="fx"></g>
+  <g id="ui"></g>
+</svg>
+
+<script>
+const LN = '#22232a';                      // line colour (thin, dark grey)
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const lerp = (a, b, k) => a + (b - a) * k;
+const ease = k => k < 0 ? 0 : k > 1 ? 1 : k * k * (3 - 2 * k);
+const easeOutBack = k => { k = clamp(k, 0, 1); const c = 1.9; return 1 + (c + 1) * Math.pow(k - 1, 3) + c * Math.pow(k - 1, 2); };
+const shade = (hex, f) => {                // darken (f<0) / lighten (f>0) a hex colour
+  const n = parseInt(hex.slice(1), 16); let r = n >> 16, g = (n >> 8) & 255, b = n & 255;
+  const m = f < 0 ? 0 : 255, k = Math.abs(f);
+  r = Math.round(r + (m - r) * k); g = Math.round(g + (m - g) * k); b = Math.round(b + (m - b) * k);
+  return '#' + ((1 << 24) | (r << 16) | (g << 8) | b).toString(16).slice(1);
+};
+function blinkAmt(t, ph) { const p = (t + ph) % 3.3; return p < 0.06 ? p / 0.06 : p < 0.12 ? 1 - (p - 0.06) / 0.06 : 0; }
+
+// ---------- classroom background: clean flat vector, no blur ----------
+function background() {
+  let s = `<rect x="-300" y="-300" width="2520" height="1100" fill="url(#wall)"/>`;
+  // ceiling + light panels
+  s += `<rect x="-300" y="-300" width="2520" height="330" fill="#f3f6f7"/>`;
+  s += `<line x1="-300" y1="30" x2="2220" y2="30" stroke="#c9d1d5" stroke-width="4"/>`;
+  for (let i = 0; i < 5; i++) s += `<rect x="${-80 + i * 460}" y="-40" width="260" height="46" rx="4" fill="#ffffff" stroke="#cfd6da" stroke-width="3"/>`;
+  // windows on the right
+  for (let i = 0; i < 2; i++) {
+    const x = 1560 + i * 260;
+    s += `<rect x="${x}" y="120" width="220" height="380" fill="url(#skyw)" stroke="#b7c1c6" stroke-width="10"/>`;
+    s += `<line x1="${x + 110}" y1="120" x2="${x + 110}" y2="500" stroke="#b7c1c6" stroke-width="7"/>`;
+    s += `<path d="M ${x + 10} 470 Q ${x + 60} 420 ${x + 110} 460 Q ${x + 160} 410 ${x + 210} 470 L ${x + 210} 495 L ${x + 10} 495 Z" fill="#8fbf86" opacity=".8"/>`;
+  }
+  // chalkboard
+  s += `<rect x="540" y="110" width="860" height="400" rx="6" fill="#7a5a3e"/>`;
+  s += `<rect x="560" y="130" width="820" height="360" fill="url(#board)"/>`;
+  s += `<text x="610" y="210" font-family="Inter" font-weight="600" font-size="46" fill="#e9f3ee" opacity=".85">Pop Quiz Results</text>`;
+  s += `<path d="M 615 260 L 1000 260 M 615 320 L 920 320 M 615 380 L 1060 380" stroke="#e9f3ee" stroke-width="7" stroke-linecap="round" opacity=".55"/>`;
+  s += `<path d="M 1150 300 Q 1200 240 1260 300 Q 1300 340 1250 380" stroke="#e9f3ee" stroke-width="7" fill="none" opacity=".5"/>`;
+  s += `<rect x="560" y="490" width="820" height="16" fill="#a9845e"/>`;
+  // wall clock + poster
+  s += `<circle cx="1470" cy="120" r="44" fill="#fff" stroke="#59626a" stroke-width="7"/><path d="M 1470 120 L 1470 92 M 1470 120 L 1490 130" stroke="#333" stroke-width="5" stroke-linecap="round"/>`;
+  s += `<rect x="250" y="150" width="200" height="260" fill="#f6d36b" stroke="#c9a640" stroke-width="5"/>`;
+  s += `<circle cx="350" cy="250" r="56" fill="#e9824f"/><rect x="290" y="330" width="120" height="16" rx="8" fill="#fff" opacity=".8"/><rect x="310" y="360" width="80" height="12" rx="6" fill="#fff" opacity=".6"/>`;
+  // floor
+  s += `<rect x="-300" y="700" width="2520" height="700" fill="url(#floor)"/>`;
+  for (let i = 0; i < 16; i++) s += `<line x1="${-300 + i * 170}" y1="700" x2="${-900 + i * 260}" y2="1400" stroke="#8e979b" stroke-width="3" opacity=".6"/>`;
+  s += `<line x1="-300" y1="820" x2="2220" y2="820" stroke="#8e979b" stroke-width="3" opacity=".5"/><line x1="-300" y1="990" x2="2220" y2="990" stroke="#8e979b" stroke-width="3" opacity=".5"/>`;
+  return s;
+}
+function deskRow(y, xs, w, sc) {   // back-row desks (simple)
+  let s = '';
+  for (const x of xs) {
+    s += `<g transform="translate(${x} ${y}) scale(${sc})">
+      <rect x="${-w / 2}" y="0" width="${w}" height="34" rx="6" fill="url(#desk)" stroke="${LN}" stroke-width="4"/>
+      <rect x="${-w / 2 + 20}" y="34" width="14" height="150" fill="#7d8890" stroke="${LN}" stroke-width="3"/>
+      <rect x="${w / 2 - 34}" y="34" width="14" height="150" fill="#7d8890" stroke="${LN}" stroke-width="3"/>
+      <rect x="${-w / 2 + 10}" y="34" width="${w - 20}" height="70" fill="#c3cbd0" stroke="${LN}" stroke-width="3"/></g>`;
+  }
+  return s;
+}
+
+// ---------- characters ----------
+// c: {x,y,s,top,hair,hairCol,hat,pants,phase}   st: {expr, look:[x,y], blink, mouth, pose, blush, spin, jump, shake}
+function eyes(st, t) {
+  const bl = st.blink || 0, [lx, ly] = st.look || [0, 0];
+  const big = st.expr === 'shock' || st.expr === 'dizzy';
+  const rx = big ? 46 : 40, ry = (big ? 58 : 50) * (1 - bl * 0.9);
+  let s = '';
+  for (const sx of [-1, 1]) {
+    const ex = sx * 44, ey = -8;
+    s += `<ellipse cx="${ex}" cy="${ey}" rx="${rx}" ry="${Math.max(3, ry)}" fill="#fff" stroke="${LN}" stroke-width="4"/>`;
+    if (bl < 0.7) {
+      if (st.expr === 'dizzy') {
+        const a = t * 9 * sx;
+        s += `<path transform="translate(${ex} ${ey}) rotate(${a * 57})" d="M 0 0 m -4 0 a 4 4 0 1 1 8 0 a 9 9 0 1 1 -18 0 a 14 14 0 1 1 28 0 a 19 19 0 1 1 -38 0" fill="none" stroke="#111" stroke-width="5"/>`;
+      } else {
+        const pr = big ? 11 : 16;
+        const px = ex + lx * (rx - pr - 6), py = ey + ly * (ry - pr - 8) + (st.expr === 'smirk' ? 6 : 0);
+        s += `<circle cx="${px}" cy="${py}" r="${pr}" fill="#111"/><circle cx="${px - pr * 0.35}" cy="${py - pr * 0.4}" r="${pr * 0.35}" fill="#fff"/>`;
+      }
+      if (st.expr === 'smirk') s += `<path d="M ${ex - rx} ${ey - 6} Q ${ex} ${ey - ry * 0.6} ${ex + rx} ${ey - 6} L ${ex + rx} ${ey - ry - 6} L ${ex - rx} ${ey - ry - 6} Z" fill="url(#ball)"/><path d="M ${ex - rx + 4} ${ey - 6} Q ${ex} ${ey - ry * 0.6} ${ex + rx - 4} ${ey - 6}" stroke="${LN}" stroke-width="4" fill="none"/>`;
+    }
+  }
+  // white brows on the black head
+  const B = { neutral: [-74, -76], shock: [-96, -86], smirk: [-66, -84], dizzy: [-88, -80], happy: [-80, -82], nervous: [-90, -72] }[st.expr] || [-74, -76];
+  for (const sx of [-1, 1]) {
+    s += `<path d="M ${sx * 18} ${B[0]} Q ${sx * 46} ${Math.min(B[0], B[1]) - 12} ${sx * 76} ${B[1]}" stroke="#fff" stroke-width="9" fill="none" stroke-linecap="round"/>`;
+  }
+  return s;
+}
+function mouth(st, t) {
+  const m = st.mouth || 0, y = 66;
+  if (st.expr === 'shock' || st.expr === 'dizzy' || m > 0.05) {
+    const ry = 10 + Math.max(m, st.expr === 'shock' ? 0.6 : st.expr === 'dizzy' ? 0.4 + 0.2 * Math.sin(t * 20) : 0) * 22;
+    return `<ellipse cx="4" cy="${y}" rx="${14 + ry * 0.3}" ry="${ry}" fill="#5a1426" stroke="#fff" stroke-width="3"/><ellipse cx="4" cy="${y + ry * 0.45}" rx="${8 + ry * 0.2}" ry="${ry * 0.35}" fill="#ff7c96"/>`;
+  }
+  if (st.expr === 'smirk') return `<path d="M -26 ${y} Q 10 ${y + 18} 36 ${y - 12}" stroke="#fff" stroke-width="6" fill="none" stroke-linecap="round"/>`;
+  if (st.expr === 'nervous') return `<path d="M -22 ${y + 4} Q -11 ${y - 4} 0 ${y + 4} Q 11 ${y + 12} 22 ${y + 4}" stroke="#fff" stroke-width="5" fill="none" stroke-linecap="round"/>`;
+  return `<path d="M -22 ${y} Q 2 ${y + 16} 26 ${y - 2}" stroke="#fff" stroke-width="6" fill="none" stroke-linecap="round"/>`;
+}
+function ball(x, y, r) {
+  return `<circle cx="${x}" cy="${y}" r="${r}" fill="url(#ball)" stroke="${LN}" stroke-width="3"/><ellipse cx="${x - r * 0.35}" cy="${y - r * 0.4}" rx="${r * 0.32}" ry="${r * 0.2}" fill="#fff" opacity=".55" transform="rotate(-30 ${x - r * 0.35} ${y - r * 0.4})"/>`;
+}
+function hair(c, back) {
+  if (c.hair === 'bald' || !c.hairCol) return '';
+  const col = c.hairCol, dk = shade(col, -0.25);
+  if (c.hair === 'curly') {
+    if (back) return '';
+    let s = '';
+    const pts = [[-110, -70], [-80, -112], [-35, -132], [15, -136], [62, -122], [100, -92], [118, -50], [-122, -30]];
+    for (const [x, y] of pts) s += `<circle cx="${x}" cy="${y}" r="44" fill="${col}" stroke="${LN}" stroke-width="4"/>`;
+    for (const [x, y] of pts) s += `<circle cx="${x + 6}" cy="${y + 4}" r="30" fill="${col}"/>`;
+    return s;
+  }
+  if (c.hair === 'long') {
+    if (back) return `<path d="M -138 -40 C -160 80 -150 200 -110 250 L 110 250 C 150 200 160 80 138 -40 Z" fill="${col}" stroke="${LN}" stroke-width="4"/>`;
+    return `<path d="M -142 -10 C -150 -120 -70 -160 10 -156 C 90 -156 150 -110 142 -10 C 120 -80 60 -110 0 -104 C -60 -110 -120 -80 -142 -10 Z" fill="${col}" stroke="${LN}" stroke-width="4"/>`;
+  }
+  if (c.hair === 'cap') {
+    if (back) return '';
+    return `<path d="M -130 -60 C -120 -150 120 -150 130 -60 Z" fill="${col}" stroke="${LN}" stroke-width="4"/><path d="M 60 -66 L 190 -54 Q 200 -40 120 -40 L 60 -48 Z" fill="${dk}" stroke="${LN}" stroke-width="4"/><circle cx="0" cy="-136" r="10" fill="${dk}" stroke="${LN}" stroke-width="3"/>`;
+  }
+  if (c.hair === 'bald') return '';
+  if (back) return '';
+  return `<path d="M -134 -36 C -150 -140 -60 -168 10 -160 C 90 -160 150 -120 134 -36 C 110 -90 80 -110 40 -112 C 0 -96 -60 -104 -100 -80 Z" fill="${col}" stroke="${LN}" stroke-width="4"/>`;
+}
+function character(c, st, t) {
+  const bob = Math.sin(t * 2.4 + c.phase) * 4 + (st.jump || 0);
+  const sh = st.shake ? Math.sin(t * 60 + c.phase) * st.shake : 0;
+  const top = c.top, topD = shade(top, -0.22), topL = shade(top, 0.15);
+  let s = '';
+  // legs (only visible when nothing covers them)
+  if (c.legs) {
+    s += `<path d="M -70 250 L -78 560 L -18 560 L -8 300 L 8 300 L 18 560 L 78 560 L 70 250 Z" fill="${c.pants}" stroke="${LN}" stroke-width="4" stroke-linejoin="round"/>`;
+    s += `<ellipse cx="-50" cy="566" rx="48" ry="20" fill="#1a1a1f" stroke="${LN}" stroke-width="3"/><ellipse cx="50" cy="566" rx="48" ry="20" fill="#1a1a1f" stroke="${LN}" stroke-width="3"/>`;
+  }
+  // torso: hoodie with two-tone cel shading
+  s += `<path d="M -105 0 Q -128 10 -132 70 L -126 270 L 126 270 L 132 70 Q 128 10 105 0 Q 0 22 -105 0 Z" fill="${top}" stroke="${LN}" stroke-width="4" stroke-linejoin="round"/>`;
+  s += `<path d="M 40 12 Q 110 10 124 70 L 126 270 L 70 270 Q 90 150 40 12 Z" fill="${topD}" opacity=".55"/>`;
+  s += `<path d="M -98 6 Q -112 40 -110 90" stroke="${topL}" stroke-width="10" fill="none" stroke-linecap="round" opacity=".7"/>`;
+  if (c.outfit === 'suit') {
+    s += `<path d="M -30 4 L 0 120 L 30 4 Z" fill="#fff" stroke="${LN}" stroke-width="3"/><path d="M -8 20 L 8 20 L 12 110 L 0 128 L -12 110 Z" fill="#b8323c" stroke="${LN}" stroke-width="3"/>`;
+  } else {
+    s += `<path d="M -84 4 Q 0 70 84 4 Q 0 30 -84 4 Z" fill="${topD}" stroke="${LN}" stroke-width="3"/>`;
+    s += `<path d="M -22 30 L -24 110 M 22 30 L 24 110" stroke="#f4f4f4" stroke-width="7" stroke-linecap="round"/>`;
+    s += `<path d="M -76 190 L 76 190 L 64 260 L -64 260 Z" fill="${topD}" stroke="${LN}" stroke-width="3" opacity=".8"/>`;
+  }
+  // arms + ball hands
+  const P = {
+    desk:   [[-110, 30, -70, 215], [110, 30, 70, 215]],
+    head:   [[-110, 30, -150, -150], [110, 30, 150, -150]],
+    chin:   [[-110, 30, -70, 215], [110, 30, 40, 105]],
+    point:  [[-110, 30, -130, 230], [110, 30, 250, -40]],
+    sides:  [[-110, 30, -138, 240], [110, 30, 138, 240]],
+    wave:   [[-110, 30, -70, 215], [110, 30, 200, -120 + Math.sin(t * 14) * 25]],
+  }[st.pose || 'desk'];
+  let arms = '', hands = '';
+  for (const [x1, y1, x2, y2] of P) {
+    const mx = (x1 + x2) / 2 + (x1 < 0 ? -30 : 30), my = (y1 + y2) / 2 + 10;
+    const d = `M ${x1} ${y1} Q ${mx} ${my} ${x2} ${y2}`;
+    arms += `<path d="${d}" stroke="${LN}" stroke-width="54" fill="none" stroke-linecap="round"/><path d="${d}" stroke="${top}" stroke-width="46" fill="none" stroke-linecap="round"/>`;
+    hands += ball(x2, y2 + 6, 30);
+  }
+  // head
+  let h = `<g transform="translate(${sh} ${-150 + bob * 0.5}) rotate(${st.tilt || 0})">`;
+  h += hair(c, true);
+  h += `<circle r="132" fill="url(#ball)" stroke="${LN}" stroke-width="4"/>`;
+  h += `<ellipse cx="-58" cy="-74" rx="40" ry="22" fill="#fff" opacity=".28" transform="rotate(-35 -58 -74)"/>`;
+  h += `<path d="M 96 -70 A 118 118 0 0 1 110 60" stroke="#fff" stroke-width="5" fill="none" opacity=".18" stroke-linecap="round"/>`;
+  if (st.blush) h += `<ellipse cx="-84" cy="40" rx="38" ry="22" fill="url(#blush)" opacity="${st.blush}"/><ellipse cx="88" cy="40" rx="38" ry="22" fill="url(#blush)" opacity="${st.blush}"/>`;
+  h += eyes(st, t) + mouth(st, t) + hair(c, false);
+  if (st.sweat) h += `<path d="M 118 -92 Q 100 -58 118 -48 Q 136 -58 118 -92 Z" fill="#8fd8ff" stroke="#2f86c8" stroke-width="4"/>`;
+  h += `</g>`;
+  const handsFront = (st.pose || 'desk') === 'desk' || st.pose === 'chin';
+  s = `<g transform="translate(${c.x} ${c.y + bob}) scale(${c.s})" filter="url(#sh)">${s}${arms}${h}${handsFront ? '' : hands}</g>`;
+  return { back: s, front: handsFront ? `<g transform="translate(${c.x} ${c.y + bob}) scale(${c.s})">${hands}</g>` : '' };
+}
+
+// ---------- thought bubbles ----------
+function bubble(x, y, text, k, w, tailTo, size = 40) {   // k: 0..1 appear
+  if (k <= 0) return '';
+  const sc = easeOutBack(k);
+  const lines = text.split('\n'), h = 70 + (lines.length - 1) * size * 1.15;
+  let s = `<g transform="translate(${x} ${y}) scale(${sc})" opacity="${Math.min(1, k * 3)}">`;
+  // cloud outline: overlapping circles around a rounded rect
+  const n = Math.max(5, Math.round(w / 70));
+  let puffs = '';
+  for (let i = 0; i < n; i++) {
+    const px = -w / 2 + (i + 0.5) * (w / n);
+    puffs += `<circle cx="${px}" cy="${-h / 2 + 6}" r="${h * 0.42}"/><circle cx="${px}" cy="${h / 2 - 6}" r="${h * 0.42}"/>`;
+  }
+  puffs += `<circle cx="${-w / 2}" cy="0" r="${h * 0.5}"/><circle cx="${w / 2}" cy="0" r="${h * 0.5}"/><rect x="${-w / 2}" y="${-h / 2}" width="${w}" height="${h}"/>`;
+  s += `<g fill="${LN}" transform="scale(1.0)" stroke="${LN}" stroke-width="12">${puffs}</g><g fill="#fff">${puffs}</g>`;
+  lines.forEach((ln, i) => {
+    s += `<text class="th" text-anchor="middle" font-size="${size}" y="${(i - (lines.length - 1) / 2) * size * 1.15 + size * 0.35}">${ln}</text>`;
+  });
+  if (tailTo) {
+    const [tx, ty] = tailTo;
+    for (let i = 0; i < 3; i++) {
+      const f = (i + 1) / 4, r = 16 - i * 4;
+      s += `<circle cx="${tx * f * 1.0}" cy="${h / 2 + 48 + (ty - h / 2 - 20) * f}" r="${r}" fill="#fff" stroke="${LN}" stroke-width="5"/>`;
+    }
+  }
+  return s + `</g>`;
+}
+
+// ---------- captions ----------
+function caption(lines, t, a, b) {
+  if (t < a || t > b) return '';
+  const k = clamp((t - a) / 0.18, 0, 1), out = clamp((b - t) / 0.15, 0, 1);
+  let s = `<g transform="translate(960 ${lines.length > 1 ? 920 : 980}) scale(${0.85 + 0.15 * easeOutBack(k)})" opacity="${Math.min(k, out)}">`;
+  lines.forEach((ln, i) => {
+    s += `<text class="cap" text-anchor="middle" y="${i * 80}" font-size="66" stroke-width="16" fill="#fff">`;
+    for (const p of ln) if (p[0]) s += `<tspan fill="${p[1] ? '#ffe11a' : '#fff'}">${p[0]}</tspan>`;
+    s += `</text>`;
+  });
+  return s + `</g>`;
+}
+const CAPS = [
+  [5.4, 9.2,   [[['Your teacher? Never graded'], []], [['a single ', 0], ['pop quiz.', 1]]]],
+  [9.9, 13.6,  [[['And the kid next to you...']], [['is thinking about ', 0], ['you.', 1]]]],
+  [14.4, 18.9, [[['But then... ', 0], ['everyone', 1], [' starts', 0]], [['thinking at ', 0], ['once.', 1]]]],
+];
+
+// ---------- cast (all original) ----------
+const YOU   = { x: 1130, y: 640, s: 1.0,  phase: 0.0, top: '#f2b51f', hair: 'short', hairCol: '#3b2416',  pants: '#2f3542' };
+const CRUSH = { x: 1560, y: 650, s: 0.95, phase: 1.1, top: '#5fa8d8', hair: 'long',  hairCol: '#6b3f26' };
+const TEACH = { x: 420,  y: 380, s: 0.98, phase: 2.0, top: '#4f5866', hair: 'bald',  outfit: 'suit', pants: '#2b3038', legs: true };
+const BACK = [
+  { x: 640,  y: 520, s: .62, phase: .3, top: '#7fbf8f', hair: 'curly', hairCol: '#2a1a12' },
+  { x: 900,  y: 520, s: .62, phase: 1.7, top: '#c96b6b', hair: 'cap',  hairCol: '#3b6fd1' },
+  { x: 1330, y: 520, s: .62, phase: 2.6, top: '#9a86d6', hair: 'short', hairCol: '#8a5a2e' },
+];
+const BACK_THOUGHTS = ['is it lunch yet?', 'zzz...', 'did I lock my bike?'];
+
+// ---------- camera ----------
+const DUR = 22.5;
+function cameraFor(t) {
+  if (t < 5)    { const k = t / 5;            return { cx: lerp(960, 980, k), cy: 520, z: lerp(1.0, 1.06, k) }; }
+  if (t < 9.5)  { const k = (t - 5) / 4.5;    return { cx: lerp(620, 600, k), cy: 360, z: lerp(1.7, 1.85, k) }; }
+  if (t < 14)   { const k = (t - 9.5) / 4.5;  return { cx: lerp(1330, 1345, k), cy: 470, z: lerp(1.75, 1.9, k) }; }
+  { const k = clamp((t - 14) / 5.5, 0, 1);    return { cx: 1130, cy: 470, z: lerp(2.0, 2.6, ease(k)) }; }
+}
+
+function render(t) {
+  const cam = cameraFor(t);
+  const cam2 = document.getElementById('cam'), fx = document.getElementById('fx'), ui = document.getElementById('ui');
+  const chaos = t > 14.6 ? clamp((t - 14.6) / 3, 0, 1) : 0;
+
+  // states
+  const youSt = { expr: 'neutral', look: [0, 0], blink: blinkAmt(t, 0.2), pose: 'desk' };
+  if (t < 2.2) { youSt.look = [0.2, -0.3]; }
+  else if (t < 5) { youSt.expr = 'shock'; youSt.look = [-0.6, -0.5]; }
+  else if (t < 9.5) { youSt.expr = 'smirk'; youSt.look = [-1, -0.4]; youSt.pose = 'chin'; }
+  else if (t < 14) { youSt.expr = t > 11.2 ? 'shock' : 'neutral'; youSt.look = [1, 0]; youSt.blush = t > 11.2 ? clamp((t - 11.2) * 2, 0, 1) : 0; youSt.sweat = t > 11.6; }
+  else { youSt.expr = chaos > 0.55 ? 'dizzy' : 'shock'; youSt.pose = t > 15.2 ? 'head' : 'desk'; youSt.shake = chaos * 6; youSt.look = [Math.sin(t * 5) * 0.8, -0.3]; }
+
+  const crushSt = { expr: t > 9.5 && t < 14 ? 'nervous' : 'neutral', look: t > 9.5 && t < 14 ? [-0.9, 0.2] : [-0.3, -0.4], blink: blinkAmt(t, 1.4), pose: 'desk', blush: t > 9.5 && t < 14 ? 0.8 : 0 };
+  const teachSt = { expr: t > 5 && t < 9.5 ? 'happy' : 'neutral', look: t > 5 && t < 9.5 ? [0.6, -0.2] : [0.8, 0.1], blink: blinkAmt(t, 0.8), pose: t < 9.5 ? 'point' : 'sides', mouth: t > 5.3 && t < 7.4 ? 0.3 + 0.4 * Math.abs(Math.sin(t * 12)) : 0 };
+
+  // scene
+  let s = background();
+  s += character(TEACH, teachSt, t).back;
+  s += deskRow(570, [640, 900, 1330], 300, 0.62).replace(/<g transform/g, '<g transform');
+  const backs = BACK.map((c, i) => character(c, { expr: i === 1 ? 'nervous' : 'neutral', look: [0.3 * Math.sin(t + i), -0.2], blink: blinkAmt(t, i * 0.9), pose: 'desk' }, t));
+  // back-row students sit behind their desks
+  let backRow = '';
+  backs.forEach(b => backRow += b.back);
+  s = s.replace('<g transform="translate(640 570)', backRow + '<g transform="translate(640 570)');
+  backs.forEach(b => s += b.front);
+  const Y = character(YOU, youSt, t), C = character(CRUSH, crushSt, t);
+  s += Y.back + C.back;
+  // front desk
+  s += `<rect x="900" y="822" width="900" height="44" rx="8" fill="url(#desk)" stroke="${LN}" stroke-width="5"/>`;
+  s += `<rect x="920" y="866" width="860" height="260" fill="#c3cbd0" stroke="${LN}" stroke-width="4"/>`;
+  s += `<rect x="1040" y="800" width="150" height="24" rx="3" fill="#fff" stroke="${LN}" stroke-width="3" transform="rotate(-4 1115 812)"/>`;
+  s += `<rect x="1060" y="790" width="16" height="70" rx="4" fill="#f6c443" stroke="${LN}" stroke-width="3" transform="rotate(70 1068 825)"/>`;
+  s += Y.front + C.front;
+
+  // thought bubbles in world space
+  if (t > 1.0 && t < 5) {
+    BACK.forEach((c, i) => {
+      const k = clamp((t - 1.0 - i * 0.45) / 0.4, 0, 1);
+      s += bubble(c.x + 20, c.y - 330, BACK_THOUGHTS[i], k, 230, [-10, 90], 30);
+    });
+  }
+  if (t > 5.6 && t < 9.5) s += bubble(830, 190, 'I never actually\ngraded these...', clamp((t - 5.6) / 0.4, 0, 1), 400, [-260, 90], 40);
+  if (t > 10.2 && t < 14) s += bubble(1560, 230, 'do they like\nmy new haircut?', clamp((t - 10.2) / 0.4, 0, 1), 360, [10, 120], 40);
+
+  cam2.setAttribute('transform', `translate(960 540) scale(${cam.z}) translate(${-cam.cx} ${-cam.cy})`);
+  cam2.innerHTML = s;
+
+  // screen-space fx
+  let f = '';
+  if (t > 14.6) {   // overload: bubbles everywhere
+    const T = ['homework!!', 'pizza?', 'so tired', 'what time is it', 'did they see that', 'LOL', 'mom said...', 'I forgot my lines', 'is that a spider?', 'pop quiz?!', 'cringe', 'snack time'];
+    T.forEach((txt, i) => {
+      const k = clamp((t - 14.6 - i * 0.22) / 0.35, 0, 1);
+      const a = i * 2.39, r = 360 + (i % 3) * 70;
+      const x = 960 + Math.cos(a) * r * 1.45 + Math.sin(t * 3 + i) * 8, y = 470 + Math.sin(a) * r * 0.82;
+      f += bubble(x, y, txt, k, 60 + txt.length * 17, null, 34);
+    });
+    if (chaos > 0.3) f += `<rect width="1920" height="1080" fill="#ff2e6a" opacity="${0.08 * chaos * (0.5 + 0.5 * Math.sin(t * 18))}"/>`;
+  }
+  // title hook in the opening, thumbnail-style
+  if (t > 0.2 && t < 4.6) {
+    const k = clamp((t - 0.2) / 0.35, 0, 1), out = clamp((4.6 - t) / 0.2, 0, 1);
+    f += `<g transform="translate(960 980) scale(${easeOutBack(k)})" opacity="${out}">
+      <text class="cap" text-anchor="middle" font-size="76" stroke-width="18" fill="#fff">What if you could hear <tspan fill="#ffe11a">everyone's thoughts?</tspan></text></g>`;
+  }
+  for (const c of [5, 9.5, 14]) if (t > c && t < c + 0.07) f += `<rect width="1920" height="1080" fill="#fff" opacity="${0.3 * (1 - (t - c) / 0.07)}"/>`;
+  f += `<rect width="1920" height="1080" fill="url(#vignette)"/>`;
+  fx.innerHTML = f;
+
+  let u = '';
+  for (const [a, b, l] of CAPS) u += caption(l, t, a, b);
+  if (t > 19.4) {
+    const k = clamp((t - 19.4) / 0.4, 0, 1);
+    u += `<rect width="1920" height="1080" fill="#0b0b12" opacity="${0.88 * k}"/>`;
+    const p = easeOutBack(clamp((t - 19.7) / 0.5, 0, 1));
+    u += `<g transform="translate(960 470) scale(${p})">
+      <text class="cap" text-anchor="middle" font-size="96" stroke-width="22" fill="#fff">"I can hear</text>
+      <text class="cap" text-anchor="middle" y="130" font-size="132" stroke-width="28" fill="#ffe11a">EVERYTHING.."</text></g>`;
+  }
+  ui.innerHTML = u;
+}
+window.render = render; window.DUR = DUR;
+render(0);
+</script>
+</body>
+</html>
