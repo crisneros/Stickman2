@@ -1,0 +1,460 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  html, body { margin: 0; padding: 0; background: #000; overflow: hidden; }
+  #wrap { position: relative; width: 1280px; height: 720px; }
+  canvas { display: block; width: 1280px; height: 720px; }
+  #ov { position: absolute; left: 0; top: 0; }
+  .cap { font-family: 'Inter', sans-serif; font-weight: 800; paint-order: stroke; stroke: #111; stroke-linejoin: round; }
+  .th  { font-family: 'Inter', sans-serif; font-weight: 700; fill: #23232b; }
+</style>
+<script type="importmap">{ "imports": { "three": "./node_modules/three/build/three.module.js" } }</script>
+</head>
+<body>
+<div id="wrap">
+  <canvas id="c"></canvas>
+  <svg id="ov" width="1280" height="720" viewBox="0 0 1920 1080" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <radialGradient id="vignette" cx=".5" cy=".5" r=".78">
+        <stop offset=".6" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".32"/>
+      </radialGradient>
+    </defs>
+    <g id="fx"></g><g id="ui"></g>
+  </svg>
+</div>
+<script type="module">
+import * as THREE from 'three';
+
+// ---------------- renderer / scene ----------------
+const canvas = document.getElementById('c');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
+renderer.setPixelRatio(1.5);
+renderer.setSize(1280, 720, false);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.05;
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0xdfe6ea);
+const camera = new THREE.PerspectiveCamera(34, 1920 / 1080, 0.05, 60);
+
+// lights
+scene.add(new THREE.HemisphereLight(0xf4f8ff, 0x8a8f94, 1.25));
+const key = new THREE.DirectionalLight(0xfff6e8, 2.2);
+key.position.set(3.5, 6, 5);
+key.castShadow = true;
+key.shadow.mapSize.set(2048, 2048);
+Object.assign(key.shadow.camera, { left: -6, right: 6, top: 6, bottom: -3, near: 1, far: 20 });
+key.shadow.bias = -0.0006; key.shadow.normalBias = 0.02; key.shadow.radius = 4;
+scene.add(key);
+const fill = new THREE.DirectionalLight(0xcfe4ff, 0.6); fill.position.set(-5, 3, 2); scene.add(fill);
+const rim = new THREE.DirectionalLight(0xffffff, 1.2); rim.position.set(-2, 4, -6); scene.add(rim);
+
+// environment for glossy reflections on the heads
+const pmrem = new THREE.PMREMGenerator(renderer);
+const envScene = new THREE.Scene();
+envScene.background = new THREE.Color(0x6b7178);
+const envBox = (w, h, x, y, z, c) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: c, side: THREE.DoubleSide })); m.position.set(x, y, z); m.lookAt(0, 0, 0); envScene.add(m); };
+envBox(6, 2, 0, 6, 0, 0xffffff); envBox(4, 3, 5, 2, 3, 0xffffff); envBox(3, 3, -5, 2, 1, 0xbfd6ff); envBox(10, 3, 0, -4, 0, 0x2a2c30);
+scene.environment = pmrem.fromScene(envScene, 0.04).texture;
+
+// toon ramp
+const ramp = (() => { const d = new Uint8Array([90, 90, 90, 255, 175, 175, 175, 255, 255, 255, 255, 255]); const t = new THREE.DataTexture(d, 3, 1); t.minFilter = t.magFilter = THREE.NearestFilter; t.needsUpdate = true; return t; })();
+const toon = (c) => new THREE.MeshToonMaterial({ color: c, gradientMap: ramp });
+const INK = new THREE.MeshBasicMaterial({ color: 0x1b1c22, side: THREE.BackSide });
+const GLOSS = new THREE.MeshPhysicalMaterial({ color: 0x0a0a0d, roughness: 0.22, metalness: 0.0, clearcoat: 1, clearcoatRoughness: 0.06, envMapIntensity: 1.4 });
+const WHITE = new THREE.MeshToonMaterial({ color: 0xffffff, gradientMap: ramp, emissive: 0x666666 });
+const BLACK = new THREE.MeshBasicMaterial({ color: 0x0c0c0e });
+
+function outline(mesh, k = 1.06) {
+  const o = new THREE.Mesh(mesh.geometry, INK);
+  o.scale.setScalar(k); mesh.add(o); return mesh;
+}
+function M(geo, mat, { x = 0, y = 0, z = 0, sx = 1, sy = 1, sz = 1, ol = 0, cast = true, recv = false } = {}) {
+  const m = new THREE.Mesh(geo, mat);
+  m.position.set(x, y, z); m.scale.set(sx, sy, sz);
+  m.castShadow = cast; m.receiveShadow = recv;
+  if (ol) outline(m, ol);
+  return m;
+}
+function limb(r, mat, olk = 1.18) {   // unit-length capsule along +Y, positioned with setLimb
+  const g = new THREE.CapsuleGeometry(r, 1, 6, 12);
+  const m = new THREE.Mesh(g, mat); m.castShadow = true;
+  const o = new THREE.Mesh(g, INK); o.scale.set(olk, 1.04, olk); m.add(o);
+  return m;
+}
+const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _up = new THREE.Vector3(0, 1, 0);
+function setLimb(m, p1, p2, r) {
+  _a.copy(p2).sub(p1); const len = _a.length();
+  m.position.copy(p1).addScaledVector(_a, 0.5);
+  m.quaternion.setFromUnitVectors(_up, _a.normalize());
+  m.scale.set(1, Math.max(0.01, len) / (1 + 2 * r) * (1 + 2 * r) / (1 + 2 * r) * 1, 1);
+  m.scale.y = len / (1 + 2 * r) + 0.0001;     // capsule total height = 1 + 2r
+}
+function canvasTex(w, h, draw) {
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  draw(c.getContext('2d')); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
+}
+
+// ---------------- classroom ----------------
+const room = new THREE.Group(); scene.add(room);
+const floorTex = canvasTex(1024, 1024, g => {
+  g.fillStyle = '#c4cbce'; g.fillRect(0, 0, 1024, 1024);
+  for (let i = 0; i < 8; i++) for (let j = 0; j < 8; j++) { g.fillStyle = (i + j) % 2 ? '#bcc4c8' : '#c9d0d3'; g.fillRect(i * 128 + 2, j * 128 + 2, 124, 124); }
+});
+floorTex.wrapS = floorTex.wrapT = THREE.RepeatWrapping; floorTex.repeat.set(5, 5);
+room.add(M(new THREE.PlaneGeometry(16, 16), new THREE.MeshStandardMaterial({ map: floorTex, roughness: 0.55 }), { cast: false, recv: true })).children;
+room.children[room.children.length - 1].rotation.x = -Math.PI / 2;
+const wallMat = new THREE.MeshStandardMaterial({ color: 0xe7ecee, roughness: 0.9 });
+const backWall = M(new THREE.PlaneGeometry(16, 6), wallMat, { y: 3, z: -4.2, cast: false, recv: true }); room.add(backWall);
+const sideWall = M(new THREE.PlaneGeometry(14, 6), wallMat, { x: 4.6, y: 3, z: 1, cast: false, recv: true }); sideWall.rotation.y = -Math.PI / 2; room.add(sideWall);
+const leftWall = M(new THREE.PlaneGeometry(14, 6), wallMat, { x: -5.2, y: 3, z: 1, cast: false, recv: true }); leftWall.rotation.y = Math.PI / 2; room.add(leftWall);
+const ceil = M(new THREE.PlaneGeometry(16, 16), new THREE.MeshStandardMaterial({ color: 0xf4f6f7 }), { y: 3.6, cast: false }); ceil.rotation.x = Math.PI / 2; room.add(ceil);
+for (let i = -1; i <= 1; i++) for (let j = 0; j < 2; j++) room.add(M(new THREE.BoxGeometry(1.2, 0.04, 0.6), new THREE.MeshBasicMaterial({ color: 0xffffff }), { x: i * 2.6, y: 3.58, z: -2.4 + j * 3, cast: false }));
+// skirting
+room.add(M(new THREE.BoxGeometry(16, 0.16, 0.04), toon(0x9aa3a8), { y: 0.08, z: -4.18, cast: false }));
+// chalkboard with writing
+const boardTex = canvasTex(1600, 720, g => {
+  g.fillStyle = '#3c6656'; g.fillRect(0, 0, 1600, 720);
+  g.fillStyle = 'rgba(255,255,255,0.05)'; for (let i = 0; i < 40; i++) g.fillRect(Math.random() * 1600, Math.random() * 720, 260, 30);
+  g.fillStyle = '#eef6f1'; g.font = '700 92px Inter, sans-serif'; g.fillText('Pop Quiz Results', 90, 150);
+  g.strokeStyle = 'rgba(238,246,241,.6)'; g.lineWidth = 12; g.lineCap = 'round';
+  [[90, 260, 780], [90, 360, 640], [90, 460, 900]].forEach(([x, y, w]) => { g.beginPath(); g.moveTo(x, y); g.lineTo(x + w, y); g.stroke(); });
+  g.font = '700 120px Inter'; g.fillStyle = 'rgba(238,246,241,.8)'; g.fillText('A+ ?', 1150, 420);
+});
+room.add(M(new THREE.BoxGeometry(3.6, 1.7, 0.08), toon(0x7a5a3e), { x: 0.2, y: 2.05, z: -4.14, cast: false }));
+room.add(M(new THREE.PlaneGeometry(3.4, 1.5), new THREE.MeshStandardMaterial({ map: boardTex, roughness: 0.95 }), { x: 0.2, y: 2.05, z: -4.09, cast: false }));
+room.add(M(new THREE.BoxGeometry(3.4, 0.06, 0.14), toon(0xa9845e), { x: 0.2, y: 1.28, z: -4.05 }));
+// poster + clock
+const posterTex = canvasTex(400, 520, g => { g.fillStyle = '#f6d36b'; g.fillRect(0, 0, 400, 520); g.fillStyle = '#e9824f'; g.beginPath(); g.arc(200, 200, 110, 0, 7); g.fill(); g.fillStyle = '#fff'; g.fillRect(80, 360, 240, 30); g.fillRect(120, 420, 160, 22); });
+room.add(M(new THREE.PlaneGeometry(0.9, 1.17), new THREE.MeshStandardMaterial({ map: posterTex }), { x: -2.6, y: 2.2, z: -4.17, cast: false }));
+const clock = new THREE.Group(); clock.position.set(2.5, 2.85, -4.15); room.add(clock);
+clock.add(M(new THREE.CylinderGeometry(0.24, 0.24, 0.05, 32), toon(0xffffff), { ol: 1.08 })); clock.children[0].rotation.x = Math.PI / 2;
+clock.add(M(new THREE.BoxGeometry(0.02, 0.15, 0.01), BLACK, { y: 0.06, z: 0.03 }));
+const minute = M(new THREE.BoxGeometry(0.02, 0.2, 0.01), BLACK, { z: 0.035 }); minute.geometry.translate(0, 0.09, 0); clock.add(minute);
+// windows on the right wall
+const skyTex = canvasTex(256, 512, g => { const gr = g.createLinearGradient(0, 0, 0, 512); gr.addColorStop(0, '#8ec9ee'); gr.addColorStop(1, '#d8eef8'); g.fillStyle = gr; g.fillRect(0, 0, 256, 512); g.fillStyle = '#8fbf86'; g.beginPath(); g.ellipse(80, 470, 120, 70, 0, 0, 7); g.ellipse(210, 480, 110, 60, 0, 0, 7); g.fill(); });
+for (let i = 0; i < 2; i++) {
+  const z = -2.6 + i * 1.7;
+  const w = M(new THREE.PlaneGeometry(1.2, 1.7), new THREE.MeshBasicMaterial({ map: skyTex }), { x: 4.58, y: 2.0, z, cast: false }); w.rotation.y = -Math.PI / 2; room.add(w);
+  const fr = M(new THREE.BoxGeometry(0.08, 1.8, 1.3), toon(0xb7c1c6), { x: 4.6, y: 2.0, z, cast: false }); room.add(fr);
+  fr.material = toon(0xb7c1c6); fr.scale.set(1, 1, 1);
+  room.add(M(new THREE.BoxGeometry(0.1, 1.7, 0.05), toon(0xc9d1d5), { x: 4.55, y: 2.0, z, cast: false }));
+  room.add(M(new THREE.BoxGeometry(0.1, 0.05, 1.2), toon(0xc9d1d5), { x: 4.55, y: 2.0, z, cast: false }));
+}
+// sun patch through window
+const sun = new THREE.SpotLight(0xfff1d6, 30, 12, 0.5, 0.6); sun.position.set(4.4, 3.2, -1.5); sun.target.position.set(1.5, 0, 0); scene.add(sun, sun.target);
+
+// desks
+const woodMat = toon(0xdcbf92), metalMat = toon(0x7d8890), panelMat = toon(0xc3cbd0);
+function desk(x, z, w = 1.0) {
+  const g = new THREE.Group(); g.position.set(x, 0, z);
+  g.add(M(new THREE.BoxGeometry(w, 0.05, 0.55), woodMat, { y: 0.76, ol: 1.03, recv: true }));
+  g.add(M(new THREE.BoxGeometry(w - 0.08, 0.4, 0.03), panelMat, { y: 0.52, z: 0.25, ol: 1.04 }));
+  for (const sx of [-1, 1]) g.add(M(new THREE.BoxGeometry(0.04, 0.74, 0.04), metalMat, { x: sx * (w / 2 - 0.06), y: 0.37, z: 0.22 }));
+  for (const sx of [-1, 1]) g.add(M(new THREE.BoxGeometry(0.04, 0.74, 0.04), metalMat, { x: sx * (w / 2 - 0.06), y: 0.37, z: -0.22 }));
+  room.add(g); return g;
+}
+function chair(x, z) {
+  const g = new THREE.Group(); g.position.set(x, 0, z);
+  g.add(M(new THREE.BoxGeometry(0.46, 0.04, 0.42), toon(0x4c7fb8), { y: 0.45, ol: 1.04 }));
+  g.add(M(new THREE.BoxGeometry(0.46, 0.4, 0.04), toon(0x4c7fb8), { y: 0.7, z: -0.22, ol: 1.04 }));
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) g.add(M(new THREE.CylinderGeometry(0.018, 0.018, 0.45), metalMat, { x: sx * 0.19, y: 0.22, z: sz * 0.17 }));
+  room.add(g);
+}
+// back row
+for (const x of [-1.3, 0.1, 1.5]) { desk(x, -1.05, 0.9); chair(x, -1.75); }
+// front row (one long double desk)
+desk(0.75, 0.82, 2.4); chair(0.1, 0.1); chair(1.4, 0.1);
+// props on front desk
+const paper = M(new THREE.BoxGeometry(0.3, 0.005, 0.22), toon(0xffffff), { x: 0.15, y: 0.79, z: 0.82 }); paper.rotation.y = 0.2; room.add(paper);
+const pencil = M(new THREE.CylinderGeometry(0.012, 0.012, 0.22, 8), toon(0xf6c443), { x: 0.45, y: 0.8, z: 0.78, ol: 1.25 }); pencil.rotation.set(0, 0.4, Math.PI / 2); room.add(pencil);
+// teacher's desk
+const tdesk = new THREE.Group(); tdesk.position.set(-3.1, 0, -2.6); room.add(tdesk);
+tdesk.add(M(new THREE.BoxGeometry(1.4, 0.06, 0.7), toon(0x9b6b43), { y: 0.8, ol: 1.03 }));
+tdesk.add(M(new THREE.BoxGeometry(1.36, 0.74, 0.62), toon(0x8a5d39), { y: 0.4, ol: 1.03 }));
+tdesk.add(M(new THREE.BoxGeometry(0.4, 0.08, 0.3), toon(0xffffff), { x: 0.3, y: 0.87 }));
+tdesk.add(M(new THREE.SphereGeometry(0.1, 16, 12), toon(0xd8423a), { x: -0.4, y: 0.93, ol: 1.08 }));
+
+// ---------------- characters ----------------
+const _v = new THREE.Vector3();
+class Char {
+  constructor(o) {
+    this.o = Object.assign({ x: 0, z: 0, s: 1, top: 0xf2b51f, pants: 0x2f3542, hair: 'short', hairCol: 0x3b2416, seated: true, outfit: 'hoodie', phase: 0, rotY: 0 }, o);
+    const g = this.g = new THREE.Group(); g.position.set(this.o.x, 0, this.o.z); g.scale.setScalar(this.o.s); g.rotation.y = this.o.rotY; scene.add(g);
+    const top = toon(this.o.top), topD = toon(new THREE.Color(this.o.top).multiplyScalar(0.72));
+    this.hipY = this.o.seated ? 0.5 : 0.92;
+    // legs
+    const pants = toon(this.o.pants);
+    this.legs = [];
+    for (const sx of [-1, 1]) {
+      const th = limb(0.075, pants, 1.12), sh = limb(0.07, pants, 1.12);
+      g.add(th, sh); this.legs.push([th, sh, sx]);
+      const shoe = M(new THREE.SphereGeometry(0.09, 16, 12), toon(0x1a1a1f), { sx: 1, sy: 0.6, sz: 1.5, ol: 1.1 }); g.add(shoe); this.legs[this.legs.length - 1].push(shoe);
+    }
+    // torso
+    this.body = new THREE.Group(); g.add(this.body);
+    const torso = M(new THREE.CapsuleGeometry(0.21, 0.32, 8, 20), top, { y: 0.37, sx: 1.12, sz: 0.82, ol: 1.05 });
+    this.body.add(torso);
+    if (this.o.outfit === 'suit') {
+      const shirt = M(new THREE.ConeGeometry(0.08, 0.26, 3), toon(0xffffff), { y: 0.62, z: 0.155, sz: 0.2 }); shirt.rotation.z = Math.PI; this.body.add(shirt);
+      const tie = M(new THREE.BoxGeometry(0.05, 0.24, 0.02), toon(0xb8323c), { y: 0.55, z: 0.175, ol: 1.1 }); this.body.add(tie);
+    } else {
+      const hood = M(new THREE.TorusGeometry(0.15, 0.05, 10, 24), topD, { y: 0.67, sx: 1.25, sy: 1, sz: 0.9, ol: 1.08 }); hood.rotation.x = Math.PI / 2; this.body.add(hood);
+      for (const sx of [-1, 1]) this.body.add(M(new THREE.CylinderGeometry(0.008, 0.008, 0.18), toon(0xffffff), { x: sx * 0.05, y: 0.53, z: 0.17 }));
+      const pocket = M(new THREE.BoxGeometry(0.26, 0.1, 0.02), topD, { y: 0.24, z: 0.17, ol: 1.06 }); this.body.add(pocket);
+    }
+    // arms (shoulder fixed, hand target animated)
+    this.arms = [];
+    for (const sx of [-1, 1]) {
+      const up = limb(0.065, top, 1.14), lo = limb(0.06, top, 1.14);
+      const hand = M(new THREE.SphereGeometry(0.075, 24, 18), GLOSS, { ol: 1.07 });
+      g.add(up, lo, hand); this.arms.push({ sx, up, lo, hand });
+    }
+    // head
+    this.head = new THREE.Group(); g.add(this.head);
+    const skull = M(new THREE.SphereGeometry(0.34, 48, 36), GLOSS, { ol: 1.03 }); this.head.add(skull);
+    this.eyes = [];
+    for (const sx of [-1, 1]) {
+      const e = new THREE.Group(); e.position.set(sx * 0.115, 0.03, 0.302); e.rotation.y = sx * 0.33; this.head.add(e);
+      const white = M(new THREE.SphereGeometry(0.102, 32, 24), WHITE, { sz: 0.5, ol: 1.06, cast: false }); white.scale.y = 1.25; e.add(white);
+      const pupil = M(new THREE.SphereGeometry(0.042, 20, 14), BLACK, { z: 0.05, sz: 0.4, cast: false }); e.add(pupil);
+      const glint = M(new THREE.SphereGeometry(0.013, 10, 8), new THREE.MeshBasicMaterial({ color: 0xffffff }), { cast: false }); e.add(glint);
+      const brow = M(new THREE.CapsuleGeometry(0.018, 0.12, 4, 8), new THREE.MeshBasicMaterial({ color: 0xffffff }), { cast: false });
+      this.head.add(brow);
+      this.eyes.push({ sx, e, white, pupil, glint, brow });
+    }
+    // mouths: smile arc, open mouth
+    const lineMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+    this.smile = new THREE.Mesh(new THREE.TorusGeometry(0.07, 0.012, 8, 24, Math.PI * 0.8), lineMat);
+    this.smile.position.set(0, -0.11, 0.322); this.smile.rotation.z = Math.PI + Math.PI * 0.1; this.head.add(this.smile);
+    this.open = new THREE.Group(); this.open.position.set(0, -0.15, 0.31); this.head.add(this.open);
+    const om = M(new THREE.SphereGeometry(0.06, 20, 14), new THREE.MeshBasicMaterial({ color: 0x5a1426 }), { sz: 0.35, ol: 1.12, cast: false });
+    om.children[0].material = new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.BackSide });
+    this.open.add(om);
+    this.open.add(M(new THREE.SphereGeometry(0.035, 16, 10), new THREE.MeshBasicMaterial({ color: 0xff7c96 }), { y: -0.022, z: 0.012, sz: 0.3, cast: false }));
+    // blush
+    this.blush = [];
+    for (const sx of [-1, 1]) {
+      const b = M(new THREE.CircleGeometry(0.06, 24), new THREE.MeshBasicMaterial({ color: 0xff5f9b, transparent: true, opacity: 0 }), { x: sx * 0.2, y: -0.07, z: 0.272, sy: 0.6, cast: false });
+      b.rotation.y = sx * 0.62; this.head.add(b); this.blush.push(b);
+    }
+    // sweat drop
+    this.sweat = M(new THREE.SphereGeometry(0.04, 16, 12), new THREE.MeshToonMaterial({ color: 0x8fd8ff, gradientMap: ramp, emissive: 0x2266aa }), { x: 0.27, y: 0.2, z: 0.17, sy: 1.4, ol: 1.1, cast: false });
+    this.head.add(this.sweat);
+    this.makeHair();
+    g.traverse(m => { if (m.isMesh && m.material !== INK) m.castShadow = m.castShadow; });
+  }
+  makeHair() {
+    const col = toon(this.o.hairCol), h = this.o.hair, H = this.head;
+    if (h === 'short') {
+      const cap = M(new THREE.SphereGeometry(0.355, 40, 24, 0, Math.PI * 2, 0, Math.PI * 0.38), col, { ol: 1.03 });
+      cap.rotation.x = -0.5; H.add(cap);
+      for (let i = 0; i < 5; i++) { const sp = M(new THREE.ConeGeometry(0.055, 0.1, 8), col, { x: -0.16 + i * 0.08, y: 0.27, z: 0.2, ol: 1.1 }); sp.rotation.x = 2.3; H.add(sp); }
+    } else if (h === 'curly') {
+      const pts = [[-0.24, 0.18, 0.05], [-0.14, 0.28, 0.08], [0, 0.32, 0.06], [0.14, 0.28, 0.08], [0.24, 0.18, 0.05], [-0.2, 0.22, -0.15], [0, 0.3, -0.16], [0.2, 0.22, -0.15], [-0.28, 0.02, -0.08], [0.28, 0.02, -0.08], [0, 0.18, -0.28]];
+      for (const p of pts) H.add(M(new THREE.SphereGeometry(0.12, 18, 14), col, { x: p[0], y: p[1], z: p[2], ol: 1.06 }));
+    } else if (h === 'cap') {
+      const cap = M(new THREE.SphereGeometry(0.36, 40, 20, 0, Math.PI * 2, 0, Math.PI * 0.4), col, { ol: 1.03 }); cap.rotation.x = -0.15; H.add(cap);
+      const brim = M(new THREE.CylinderGeometry(0.2, 0.2, 0.025, 28, 1, false, 0, Math.PI), toon(new THREE.Color(this.o.hairCol).multiplyScalar(0.7)), { y: 0.17, z: 0.28, ol: 1.06 });
+      brim.rotation.y = Math.PI / 2 + Math.PI / 2; brim.rotation.x = 0.25; H.add(brim);
+      H.add(M(new THREE.SphereGeometry(0.035, 10, 8), col, { y: 0.36, ol: 1.1 }));
+    } else if (h === 'long') {
+      const cap = M(new THREE.SphereGeometry(0.36, 40, 24, 0, Math.PI * 2, 0, Math.PI * 0.4), col, { ol: 1.03 }); cap.rotation.x = -0.45; H.add(cap);
+      const back = M(new THREE.CapsuleGeometry(0.3, 0.35, 8, 20), col, { y: -0.25, z: -0.12, sz: 0.55, ol: 1.04 }); H.add(back);
+      for (const sx of [-1, 1]) H.add(M(new THREE.CapsuleGeometry(0.07, 0.42, 6, 12), col, { x: sx * 0.31, y: -0.16, z: 0.06, ol: 1.08 }));
+    }
+  }
+  // st: expr, look[x,y], blink, mouth, pose, blush, sweat, shake, jump, tilt
+  update(st, t) {
+    const o = this.o, bob = Math.sin(t * 2.4 + o.phase) * 0.012 + (st.jump || 0);
+    const sh = st.shake ? Math.sin(t * 60 + o.phase) * st.shake : 0;
+    const hy = this.hipY;
+    this.body.position.set(sh * 0.4, hy - 0.05 + bob, 0);
+    this.head.position.set(sh, hy + 0.9 + bob * 1.4, 0.02);
+    this.head.rotation.set(st.nod || 0, (st.turn || 0), st.tilt || 0);
+    // legs
+    for (const [th, shn, sx, shoe] of this.legs) {
+      const hip = new THREE.Vector3(sx * 0.1, hy + 0.02, 0);
+      let knee, foot;
+      if (o.seated) { knee = new THREE.Vector3(sx * 0.12, hy + 0.0, 0.36); foot = new THREE.Vector3(sx * 0.13, 0.08, 0.4); }
+      else { knee = new THREE.Vector3(sx * 0.11, 0.47, 0.02); foot = new THREE.Vector3(sx * 0.12, 0.08, 0.0); }
+      setLimb(th, hip, knee, 0.075); setLimb(shn, knee, foot, 0.07);
+      shoe.position.set(foot.x, 0.05, foot.z + 0.06);
+    }
+    // arms
+    const by = hy - 0.05 + bob;
+    const P = {
+      desk:  (sx) => [sx * 0.2, 0.8, 0.55],
+      chin:  (sx) => sx < 0 ? [-0.2, 0.8, 0.55] : [0.06, hy + 0.66 + bob, 0.32],
+      head:  (sx) => [sx * 0.36, hy + 1.02 + bob + Math.sin(t * 20 + sx) * 0.02, 0.05],
+      point: (sx) => sx < 0 ? [-0.3, hy + 0.12, 0.08] : [0.62, hy + 0.62 + Math.sin(t * 3) * 0.02, 0.25],
+      sides: (sx) => [sx * 0.31, hy + 0.12, 0.05],
+      wave:  (sx) => sx < 0 ? [-0.3, hy + 0.12, 0.08] : [0.45, hy + 1.0 + Math.sin(t * 14) * 0.06, 0.1],
+    }[st.pose || 'desk'];
+    for (const a of this.arms) {
+      const sx = a.sx, sp = new THREE.Vector3(sx * 0.27, by + 0.6, 0);
+      const hp = new THREE.Vector3(...P(sx));
+      const mid = sp.clone().lerp(hp, 0.5); mid.x += sx * 0.1; mid.y -= 0.06; mid.z -= 0.04;
+      setLimb(a.up, sp, mid, 0.065); setLimb(a.lo, mid, hp, 0.06);
+      a.hand.position.copy(hp);
+    }
+    // face
+    const ex = st.expr || 'neutral', bl = st.blink || 0, [lx, ly] = st.look || [0, 0];
+    const big = ex === 'shock' || ex === 'dizzy';
+    const B = { neutral: [0.215, 0.0], shock: [0.27, 0.12], smirk: [0.2, -0.22], dizzy: [0.25, 0.25], happy: [0.24, 0.1], nervous: [0.24, 0.3] }[ex] || [0.215, 0];
+    for (const E of this.eyes) {
+      const k = big ? 1.15 : 1;
+      E.white.scale.set(k, 1.25 * k * Math.max(0.08, 1 - bl), 0.5);
+      E.pupil.visible = E.glint.visible = bl < 0.6;
+      let px = lx * 0.05, py = ly * 0.06 + (ex === 'smirk' ? -0.03 : 0);
+      if (ex === 'dizzy') { px = Math.cos(t * 14 * E.sx) * 0.05; py = Math.sin(t * 14 * E.sx) * 0.05; }
+      const ps = big ? 0.75 : 1;
+      E.pupil.position.set(px, py, 0.054); E.pupil.scale.set(ps, ps, 0.4);
+      E.glint.position.set(px - 0.014, py + 0.016, 0.07);
+      // half lid for smirk: squash white from the top
+      if (ex === 'smirk') { E.white.scale.y *= 0.62; E.white.position.y = -0.025; } else E.white.position.y = 0;
+      E.brow.position.set(E.sx * 0.12, B[0], 0.285 - (B[0] - 0.2) * 0.4);
+      E.brow.rotation.set(0.35, E.sx * 0.3, Math.PI / 2 + E.sx * B[1]);
+    }
+    const m = st.mouth || 0;
+    const openAmt = Math.max(m, ex === 'shock' ? 0.7 : ex === 'dizzy' ? 0.45 + 0.2 * Math.sin(t * 20) : 0);
+    this.open.visible = openAmt > 0.05; this.smile.visible = !this.open.visible;
+    this.open.scale.set(1 + openAmt * 0.3, 0.5 + openAmt * 1.1, 1);
+    if (ex === 'smirk') { this.smile.rotation.z = Math.PI + 0.55; this.smile.position.x = 0.03; }
+    else if (ex === 'nervous') { this.smile.rotation.z = 0.1 + Math.sin(t * 9) * 0.15; this.smile.position.set(0, -0.15, 0.322); }
+    else { this.smile.rotation.z = Math.PI + Math.PI * 0.1; this.smile.position.set(0, -0.11, 0.322); }
+    for (const b of this.blush) b.material.opacity = (st.blush || 0) * 0.85;
+    this.sweat.visible = !!st.sweat;
+    if (st.sweat) this.sweat.position.y = 0.2 - ((t * 0.6) % 1) * 0.06;
+  }
+  eyeWorld(i) { return this.eyes[i].e.getWorldPosition(new THREE.Vector3()); }
+  headTop() { return this.head.localToWorld(new THREE.Vector3(0, 0.45, 0)); }
+}
+
+// cast (original)
+const YOU   = new Char({ x: 0.1,  z: 0.25, top: 0xf2b51f, hair: 'short', hairCol: 0x3b2416, phase: 0 });
+const CRUSH = new Char({ x: 1.4,  z: 0.25, top: 0x5fa8d8, hair: 'long',  hairCol: 0x6b3f26, phase: 1.1, pants: 0x30405a });
+const TEACH = new Char({ x: -2.35, z: -2.95, s: 1.12, top: 0x4f5866, outfit: 'suit', hair: 'bald', seated: false, pants: 0x2b3038, phase: 2, rotY: 0.35 });
+const BACK = [
+  new Char({ x: -1.3, z: -1.6, top: 0x7fbf8f, hair: 'curly', hairCol: 0x2a1a12, phase: 0.3 }),
+  new Char({ x: 0.1,  z: -1.6, top: 0xc96b6b, hair: 'cap',   hairCol: 0x3b6fd1, phase: 1.7 }),
+  new Char({ x: 1.5,  z: -1.6, top: 0x9a86d6, hair: 'short', hairCol: 0x8a5a2e, phase: 2.6 }),
+];
+const BACK_THOUGHTS = ['is it lunch yet?', 'zzz...', 'did I lock my bike?'];
+
+// ---------------- 2D overlay helpers ----------------
+const LN = '#22232a';
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const lerp = (a, b, k) => a + (b - a) * k;
+const ease = k => k < 0 ? 0 : k > 1 ? 1 : k * k * (3 - 2 * k);
+const easeOutBack = k => { k = clamp(k, 0, 1); const c = 1.9; return 1 + (c + 1) * Math.pow(k - 1, 3) + c * Math.pow(k - 1, 2); };
+function blinkAmt(t, ph) { const p = (t + ph) % 3.3; return p < 0.06 ? p / 0.06 : p < 0.12 ? 1 - (p - 0.06) / 0.06 : 0; }
+function toScreen(v) { const p = v.clone().project(camera); return [(p.x + 1) / 2 * 1920, (1 - p.y) / 2 * 1080]; }
+function bubble(x, y, text, k, w, tailTo, size = 40) {
+  if (k <= 0) return '';
+  const lines = text.split('\n'), h = 70 + (lines.length - 1) * size * 1.15;
+  let s = `<g transform="translate(${x} ${y}) scale(${easeOutBack(k)})" opacity="${Math.min(1, k * 3)}">`;
+  const n = Math.max(5, Math.round(w / 70));
+  let puffs = '';
+  for (let i = 0; i < n; i++) { const px = -w / 2 + (i + 0.5) * (w / n); puffs += `<circle cx="${px}" cy="${-h / 2 + 6}" r="${h * 0.42}"/><circle cx="${px}" cy="${h / 2 - 6}" r="${h * 0.42}"/>`; }
+  puffs += `<circle cx="${-w / 2}" cy="0" r="${h * 0.5}"/><circle cx="${w / 2}" cy="0" r="${h * 0.5}"/><rect x="${-w / 2}" y="${-h / 2}" width="${w}" height="${h}"/>`;
+  s += `<g fill="${LN}" stroke="${LN}" stroke-width="12">${puffs}</g><g fill="#fff">${puffs}</g>`;
+  lines.forEach((ln, i) => { s += `<text class="th" text-anchor="middle" font-size="${size}" y="${(i - (lines.length - 1) / 2) * size * 1.15 + size * 0.35}">${ln}</text>`; });
+  if (tailTo) {
+    const [tx, ty] = tailTo;
+    for (let i = 0; i < 3; i++) { const f = (i + 1) / 4, r = 16 - i * 4; s += `<circle cx="${tx * f}" cy="${h / 2 + 40 + (ty - h / 2 - 40) * f}" r="${r}" fill="#fff" stroke="${LN}" stroke-width="5"/>`; }
+  }
+  return s + `</g>`;
+}
+function caption(lines, t, a, b) {
+  if (t < a || t > b) return '';
+  const k = clamp((t - a) / 0.18, 0, 1), out = clamp((b - t) / 0.15, 0, 1);
+  let s = `<g transform="translate(960 ${lines.length > 1 ? 920 : 980}) scale(${0.85 + 0.15 * easeOutBack(k)})" opacity="${Math.min(k, out)}">`;
+  lines.forEach((ln, i) => { s += `<text class="cap" text-anchor="middle" y="${i * 80}" font-size="66" stroke-width="16" fill="#fff">`; for (const p of ln) if (p[0]) s += `<tspan fill="${p[1] ? '#ffe11a' : '#fff'}">${p[0]}</tspan>`; s += `</text>`; });
+  return s + `</g>`;
+}
+const CAPS = [
+  [5.4, 9.2,   [[['Your teacher? Never graded']], [['a single '], ['pop quiz.', 1]]]],
+  [9.9, 13.6,  [[['And the kid next to you...']], [['is thinking about '], ['you.', 1]]]],
+  [14.4, 18.9, [[['But then... '], ['everyone', 1], [' starts']], [['thinking at '], ['once.', 1]]]],
+];
+
+// ---------------- shots ----------------
+const DUR = 22.5;
+const V = (x, y, z) => new THREE.Vector3(x, y, z);
+function shot(t) {
+  if (t < 5)    { const k = ease(t / 5);            return [V(0.7, 1.95, 5.6).lerp(V(0.6, 1.9, 4.9), k), V(0.15, 1.25, -1.0)]; }
+  if (t < 9.5)  { const k = ease((t - 5) / 4.5);    return [V(-1.15, 2.05, -0.5).lerp(V(-1.3, 2.0, -0.9), k), V(-2.25, 1.95, -2.95)]; }
+  if (t < 14)   { const k = ease((t - 9.5) / 4.5);  return [V(0.75, 1.55, 3.3).lerp(V(0.75, 1.5, 2.95), k), V(0.75, 1.3, 0.25)]; }
+  const k = ease(clamp((t - 14) / 5.5, 0, 1));
+  return [V(0.1, 1.5, 2.6).lerp(V(0.1, 1.45, 1.95), k), V(0.1, 1.36, 0.25)];
+}
+
+function render(t) {
+  const chaos = t > 14.6 ? clamp((t - 14.6) / 3, 0, 1) : 0;
+  // camera
+  const [pos, look] = shot(t);
+  const shake = t > 15 ? chaos * 0.012 : 0;
+  camera.position.copy(pos).add(V(Math.sin(t * 47) * shake, Math.cos(t * 39) * shake, 0));
+  camera.lookAt(look);
+  minute.rotation.z = -t * 0.3;
+
+  // states
+  const youSt = { expr: 'neutral', look: [0, 0], blink: blinkAmt(t, 0.2), pose: 'desk' };
+  if (t < 2.2) youSt.look = [0.2, 0.3];
+  else if (t < 5) { youSt.expr = 'shock'; youSt.look = [-0.6, 0.5]; }
+  else if (t < 9.5) { youSt.expr = 'smirk'; youSt.look = [-1, 0.2]; youSt.pose = 'chin'; youSt.turn = -0.35; }
+  else if (t < 14) { youSt.expr = t > 11.2 ? 'shock' : 'neutral'; youSt.look = [1, 0]; youSt.turn = 0.3; youSt.blush = t > 11.2 ? clamp((t - 11.2) * 2, 0, 1) : 0; youSt.sweat = t > 11.6; }
+  else { youSt.expr = chaos > 0.55 ? 'dizzy' : 'shock'; youSt.pose = t > 15.2 ? 'head' : 'desk'; youSt.shake = chaos * 0.02; youSt.look = [Math.sin(t * 5) * 0.8, 0.3]; youSt.tilt = Math.sin(t * 6) * 0.08 * chaos; }
+  YOU.update(youSt, t);
+  CRUSH.update({ expr: t > 9.5 && t < 14 ? 'nervous' : 'neutral', look: t > 9.5 && t < 14 ? [-0.9, -0.2] : [-0.3, 0.4], turn: t > 9.5 && t < 14 ? -0.25 : 0, blink: blinkAmt(t, 1.4), pose: 'desk', blush: t > 9.5 && t < 14 ? 0.8 : 0 }, t);
+  TEACH.update({ expr: t > 5 && t < 9.5 ? 'happy' : 'neutral', look: [0.5, 0.1], blink: blinkAmt(t, 0.8), pose: t < 9.5 ? 'point' : 'sides', mouth: t > 5.3 && t < 7.4 ? 0.3 + 0.4 * Math.abs(Math.sin(t * 12)) : 0 }, t);
+  BACK.forEach((c, i) => c.update({ expr: i === 1 ? 'nervous' : 'neutral', look: [0.3 * Math.sin(t + i), 0.2], blink: blinkAmt(t, i * 0.9), pose: 'desk', turn: 0.1 * Math.sin(t * 0.7 + i) }, t));
+
+  scene.updateMatrixWorld(true);
+  renderer.render(scene, camera);
+
+  // overlay: bubbles anchored to 3D heads
+  let f = '';
+  if (t > 1.0 && t < 5) BACK.forEach((c, i) => {
+    const [x, y] = toScreen(c.headTop());
+    f += bubble(x + 10, y - 70, BACK_THOUGHTS[i], clamp((t - 1 - i * 0.45) / 0.4, 0, 1), 230, [-10, 70], 30);
+  });
+  if (t > 5.6 && t < 9.5) { const [x, y] = toScreen(TEACH.headTop()); f += bubble(x + 470, y - 10, 'I never actually\ngraded these...', clamp((t - 5.6) / 0.4, 0, 1), 400, [-330, 140], 40); }
+  if (t > 10.2 && t < 14) { const [x, y] = toScreen(CRUSH.headTop()); f += bubble(x, y - 60, 'do they like\nmy new haircut?', clamp((t - 10.2) / 0.4, 0, 1), 360, [0, 90], 40); }
+  if (t > 14.6) {
+    const T = ['homework!!', 'pizza?', 'so tired', 'what time is it', 'did they see that', 'LOL', 'mom said...', 'I forgot my lines', 'is that a spider?', 'pop quiz?!', 'cringe', 'snack time'];
+    T.forEach((txt, i) => {
+      const k = clamp((t - 14.6 - i * 0.22) / 0.35, 0, 1), a = i * 2.39, r = 360 + (i % 3) * 70;
+      f += bubble(960 + Math.cos(a) * r * 1.45 + Math.sin(t * 3 + i) * 8, 470 + Math.sin(a) * r * 0.82, txt, k, 60 + txt.length * 17, null, 34);
+    });
+    if (chaos > 0.3) f += `<rect width="1920" height="1080" fill="#ff2e6a" opacity="${0.08 * chaos * (0.5 + 0.5 * Math.sin(t * 18))}"/>`;
+  }
+  if (t > 0.2 && t < 4.6) {
+    const k = clamp((t - 0.2) / 0.35, 0, 1), out = clamp((4.6 - t) / 0.2, 0, 1);
+    f += `<g transform="translate(960 980) scale(${easeOutBack(k)})" opacity="${out}"><text class="cap" text-anchor="middle" font-size="76" stroke-width="18" fill="#fff">What if you could hear <tspan fill="#ffe11a">everyone's thoughts?</tspan></text></g>`;
+  }
+  for (const c of [5, 9.5, 14]) if (t > c && t < c + 0.07) f += `<rect width="1920" height="1080" fill="#fff" opacity="${0.3 * (1 - (t - c) / 0.07)}"/>`;
+  f += `<rect width="1920" height="1080" fill="url(#vignette)"/>`;
+  document.getElementById('fx').innerHTML = f;
+
+  let u = '';
+  for (const [a, b, l] of CAPS) u += caption(l, t, a, b);
+  if (t > 19.4) {
+    const k = clamp((t - 19.4) / 0.4, 0, 1), p = easeOutBack(clamp((t - 19.7) / 0.5, 0, 1));
+    u += `<rect width="1920" height="1080" fill="#0b0b12" opacity="${0.88 * k}"/>`;
+    u += `<g transform="translate(960 470) scale(${p})"><text class="cap" text-anchor="middle" font-size="96" stroke-width="22" fill="#fff">"I can hear</text><text class="cap" text-anchor="middle" y="130" font-size="132" stroke-width="28" fill="#ffe11a">EVERYTHING.."</text></g>`;
+  }
+  document.getElementById('ui').innerHTML = u;
+}
+window.render = render; window.DUR = DUR;
+render(0);
+window.READY = true;
+</script>
+</body>
+</html>
