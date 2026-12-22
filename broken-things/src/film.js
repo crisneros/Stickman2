@@ -1,0 +1,18 @@
+const e=require('./engine.js'),{TL,W,H,K,clamp,io,inn,out,back,pr,txt,tw,rr,at,alpha,rect,poly,floor,sin,PI,lerp}=e;
+const SC={};for(const f of['./scenes1.js','./scenes2.js','./scenes3.js','./scenes4.js','./scenes5.js','./scenes6.js'])try{Object.assign(SC,require(f))}catch(x){if(!(x.code==='MODULE_NOT_FOUND'&&x.message.includes(f)))throw x}
+// between scenes: a police case folder slides past in the first half; the snow half uses dips to dark
+const FOLD={town:1,crumb:2,back:3,spree:4,hall:5,trap:6,drawer:7},DIP={lamp:.3,message:.5,snow:.5,otto:.4,why:.35,hill:.45,parts:.4,siren:.3,last:.6,spring:.6,after:.6,open:.4,loop:.0,credits:.3};
+const CH=[];for(const id in TL.lines){const l=TL.lines[id];if(l.who==='HUM'||!l.words.length)continue;const ws=l.words,N=ws.length,MAX=40;const len=(i,j)=>ws.slice(i,j).map(x=>x[0]).join(' ').length;
+ // cost of ending a caption after each word: sentence ends are free, commas cheap, anything else dear
+ const best=Array(N+1).fill(1e9),from=Array(N+1).fill(0);best[0]=0;for(let j=1;j<=N;j++)for(let i=0;i<j;i++){const n=len(i,j);if(n>MAX&&j-i>1)continue;const inner=ws.slice(i,j-1).filter(x=>/[.!?]$/.test(x[0])&&!/^(Mrs|Mr)\.$/.test(x[0])).length,w=ws[j-1][0],end=j===N||/[.!?]$/.test(w)&&!/^(Mrs|Mr)\.$/.test(w)?0:/[,:]$/.test(w)?160:520+(/^(a|an|the|of|to|in|on|and|her|his|it|was|had|with|for|Mrs\.|Mr\.|that|is|she|he|they|at|by|from|who|so|one)$/i.test(w)?420:0);const c=best[i]+end+Math.max(0,18-n)**2*(end||n<9&&N>j-i?1.6:.35)+inner*90+(inner&&end?700:0)+(inner&&i>0&&!/[.!?]$/.test(ws[i-1][0])?500:0)+140;if(c<best[j]){best[j]=c;from[j]=i}}
+ const cuts=[];for(let j=N;j>0;j=from[j])cuts.unshift([from[j],j]);for(const[i,j]of cuts)CH.push({w:ws.slice(i,j),t0:ws[i][1],t1:ws[j-1][2]});CH[CH.length-1].last=l.t1}
+for(let i=0;i<CH.length;i++){const n=CH[i+1];CH[i].end=Math.min((CH[i].last||CH[i].t1)+.35,n?n.t0-.01:1e9);}
+function captions(t){const k=CH.find(x=>t>=x.t0-.03&&t<x.end);if(!k)return;const z=52,sp=tw(' ',z),ws=k.w.map(x=>tw(x[0],z)),tot=ws.reduce((a,b)=>a+b,0)+sp*(ws.length-1);let x=W/2-tot/2;for(let pass=0;pass<2;pass++){let q=x;k.w.forEach((w,i)=>{const on=t>=w[1]-.03&&t<(k.w[i+1]?k.w[i+1][1]-.03:k.end);txt(w[0],q,1016,z,on?'#FFD84A':'#fff',{al:'left',st:pass?0:15});q+=ws[i]+sp})}}
+const folder=(p,no)=>{const x=lerp(-2700,W+300,p);poly([x+300,-60,x+2700,-60,x+2520,H+60,x+120,H+60],'#D9B36A',10);poly([x+330,-60,x+2660,-60,x+2480,H+60,x+150,H+60],'#EBCB8E',0);at(x+1440,H/2,1,-.05,()=>{rr(-330,-120,660,240,14,'#FFF9EA',8);txt('CASE FILE',0,-36,74,'#B9342B');txt('No. '+String(no).padStart(3,'0'),0,52,64,K,{w:600})})};
+function render(c,t){e.setCtx(c);t=Math.min(t,TL.dur-.001);const i=Math.max(0,TL.scenes.findIndex(s=>t<s.t1)),s=TL.scenes[i],D=s.t1-s.t0;e.setTime(t,s.t0);c.save();c.globalAlpha=1;c.fillStyle='#000';c.fillRect(0,0,W,H);
+ if(SC[s.name]){c.save();SC[s.name].draw(t-s.t0,D);c.restore()}else txt(s.name,960,540,100);
+ const n=TL.scenes[i+1];if(n&&FOLD[n.name]&&t>n.t0-.3)folder(.5*io((t-n.t0+.3)/.3),FOLD[n.name]);if(FOLD[s.name]&&t<s.t0+.3)folder(.5+.5*io((t-s.t0)/.3),FOLD[s.name]);
+ if(n&&DIP[n.name]&&t>n.t0-DIP[n.name])alpha(clamp((t-n.t0+DIP[n.name])/DIP[n.name]),()=>rect(0,0,W,H,'#060A1A'));if(DIP[s.name]&&t<s.t0+DIP[s.name])alpha(1-clamp((t-s.t0)/DIP[s.name]),()=>rect(0,0,W,H,'#060A1A'));
+ captions(t);if(t>TL.dur-.9)alpha((t-TL.dur+.9)/.8,()=>rect(0,0,W,H,'#000'));c.restore()}
+const cues=()=>{const r=[];for(const s of TL.scenes){e.setTime(s.t0,s.t0);if(FOLD[s.name])r.push(['folder',s.t0-.3,.4,0]);const f=SC[s.name]?.sfx;if(f)for(const q of f(s.t1-s.t0))r.push([q[0],q[1]+s.t0,q[2],q[3]||0,q[4]||0])}return r.sort((a,b)=>a[1]-b[1])};
+module.exports={render,cues,CH,TL,SC};
