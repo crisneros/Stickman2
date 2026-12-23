@@ -1,5 +1,6 @@
-"""Look 1: clay stop-motion. python clay.py outdir frames(e.g. 0-143 or 12,50) percent samples [sign | hold base]   (Blender's Cycles, processor only)
+"""Look 1: clay stop-motion. python clay.py outdir frames(e.g. 0-143 or 12,50) percent samples [sign | tilea | tileb | hold base]   (Blender's Cycles, processor only)
 sign = a second pass with only the patch around the PRICELESS sign, sharper and with more samples, plus sign.json with its place in the picture
+tilea, tileb = the same for two spots on the kitchen tiles where the frames of the first render show a wallpaper flower through the joints (the flowers are gone from the set now)
 hold base = for frames with the same camera as frame <base>: finds what moved (small preview against preview) and renders only that, plus hold.json.
             Nobody touches a real stop-motion set between two photos either. claypost.js puts the pieces over the base frame."""
 import sys,json,time,os; HERE=os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0,HERE); sys.dont_write_bytecode=True
@@ -80,13 +81,15 @@ if MODE=='hold':
         for i,rc in enumerate(rs): shot(f'{out}/{k:04d}_{i}.png',k,rc)
         j_=json.load(open(HJ)) if os.path.exists(HJ) else {}; j_[str(k)]=dict(base=base,rects=rs); json.dump(j_,open(HJ,'w')); print('frame',k,round(time.time()-q,1),f'{len(rs)} pieces, {sum(r[2]*r[3] for r in rs)/20736:.0f}% of the picture',flush=True)
     FR=[]
+PATCH=dict(sign=(11.2,1.85,.27,.80,.26,32,.8),tilea=(14.88,1.65,.06,.22,.22,32,0),tileb=(18.6,1.65,.06,.22,.22,32,0))
 for k in FR:
     p=f'{out}/{k:04d}.png'
     if os.path.exists(p) and '-' in fr: continue
     pose(k)
-    if MODE=='sign':   # only the patch around the sign
-        bpy.context.view_layer.update(); q=[world_to_camera_view(s,co,Vector((11.2+u,WALL-.27,1.85+v))) for u in (-.80,.80) for v in (-.26,.26)]; bx=[min(v.x for v in q),max(v.x for v in q),min(v.y for v in q),max(v.y for v in q)]; bx=[max(0,min(1,v)) for v in bx]
+    if MODE in PATCH:   # only a patch: x, height and depth of its middle, half its size, samples, aperture
+        px,pz,pd,pw,ph,ps,pf=PATCH[MODE]
+        bpy.context.view_layer.update(); q=[world_to_camera_view(s,co,Vector((px+u,WALL-pd,pz+v))) for u in (-pw,pw) for v in (-ph,ph)]; bx=[min(v.x for v in q),max(v.x for v in q),min(v.y for v in q),max(v.y for v in q)]; bx=[max(0,min(1,v)) for v in bx]
         X0,X1,Y0_,Y1=round(bx[0]*1920),round(bx[1]*1920),round(bx[2]*1080),round(bx[3]*1080)
-        if X1-X0<8 or Y1-Y0_<8: print('frame',k,'no sign',flush=True); continue
-        c.samples=max(spp,32); cam.dof.aperture_fstop=.8; s.render.use_border=s.render.use_crop_to_border=True; s.render.border_min_x,s.render.border_max_x,s.render.border_min_y,s.render.border_max_y=X0/1920,X1/1920,Y0_/1080,Y1/1080; SG=out+'/sign.json'; j_=json.load(open(SG)) if os.path.exists(SG) else {}; j_[str(k)]=[X0,1080-Y1,X1-X0,Y1-Y0_]; json.dump(j_,open(SG,'w'))
+        if X1-X0<8 or Y1-Y0_<8: print('frame',k,'not in the picture',flush=True); continue
+        c.samples=max(spp,ps); cam.dof.aperture_fstop=pf or cam.dof.aperture_fstop; s.render.use_border=s.render.use_crop_to_border=True; s.render.border_min_x,s.render.border_max_x,s.render.border_min_y,s.render.border_max_y=X0/1920,X1/1920,Y0_/1080,Y1/1080; SG=out+'/sign.json'; j_=json.load(open(SG)) if os.path.exists(SG) else {}; j_[str(k)]=[X0,1080-Y1,X1-X0,Y1-Y0_]; json.dump(j_,open(SG,'w'))
     c.seed=k; s.render.filepath=p; q=time.time(); bpy.ops.render.render(write_still=True); print('frame',k,round(time.time()-q,1),flush=True)

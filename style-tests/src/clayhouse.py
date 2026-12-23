@@ -19,7 +19,9 @@ class House:
         pet=[(.052*(1+.55*abs(math.cos(2.5*a)))*math.cos(a),.052*(1+.55*abs(math.cos(2.5*a)))*math.sin(a)) for a in np.linspace(0,2*PI,60,endpoint=False)]; fl=flat('flower',[[(x*1.35,z*1.35) for x,z in pet]],.012,.014,2); f0=ob('flower',fl,coral,None,(-9,WALL-.02,1),lumps=.003,fr=6); f1=ob('flc',sphere((.032,.018,.032),(0,-.03,0),14,10),yel,None,(-9,WALL-.02,1),lumps=0); lf=flat('fll',[[(0,0),(.03,.035),(.085,.045),(.055,.01)]],.006,.008,2); f2=ob('fll',lf,green,None,(-9,WALL-.01,1),lumps=0)
         for i in range(-3,22):
             for j in range(5):
-                x=i*1.24+(j%2)*.62+rs.uniform(-.02,.02); z=1.66+j*.86+rs.uniform(-.02,.02); r=rs.uniform(-.5,.5); inst(f0,(x,WALL-.022,z),(0,r,0)); inst(f1,(x,WALL-.022,z)); inst(f2,(x+.05,WALL-.016,z-.09),(0,r+.3,0)); inst(f2,(x-.05,WALL-.016,z-.09),(0,r+2.4,0))
+                x=i*1.24+(j%2)*.62+rs.uniform(-.02,.02); z=1.66+j*.86+rs.uniform(-.02,.02); r=rs.uniform(-.5,.5)
+                if j==0 and 13.8<x<19.3: continue   # behind the kitchen tiles: would show through the joints
+                inst(f0,(x,WALL-.022,z),(0,r,0)); inst(f1,(x,WALL-.022,z)); inst(f2,(x+.05,WALL-.016,z-.09),(0,r+.3,0)); inst(f2,(x-.05,WALL-.016,z-.09),(0,r+2.4,0))
         for i in range(-6,48): add(f'wb{i}',rbox((.50,.09,1.06),.026,(0,0,0),5,3),teal,None,(i*.51,WALL-.03+rs.uniform(-.006,.006),.60),l=.007,fr=.9)
         add('rail',rbox((27,.16,.11),.045,(9,WALL-.07,1.155),60,3),teal2,l=.007,fr=.7); add('skirt',rbox((27,.13,.17),.035,(9,WALL-.07,.085),60,3),teal2,l=.007,fr=.7)
         for j in range(9):
