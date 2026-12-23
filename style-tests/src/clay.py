@@ -1,5 +1,7 @@
-"""Look 1: clay stop-motion. python clay.py outdir frames(e.g. 0-143 or 12,50) percent samples [sign]   (Blender's Cycles, processor only)
-sign = a second pass with only the patch around the PRICELESS sign, sharper and with more samples, plus sign.json with its place in the picture"""
+"""Look 1: clay stop-motion. python clay.py outdir frames(e.g. 0-143 or 12,50) percent samples [sign | hold base]   (Blender's Cycles, processor only)
+sign = a second pass with only the patch around the PRICELESS sign, sharper and with more samples, plus sign.json with its place in the picture
+hold base = for frames with the same camera as frame <base>: finds what moved (small preview against preview) and renders only that, plus hold.json.
+            Nobody touches a real stop-motion set between two photos either. claypost.js puts the pieces over the base frame."""
 import sys,json,time,os; HERE=os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0,HERE); sys.dont_write_bytecode=True
 import bpy
 bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -40,13 +42,49 @@ s.render.engine='CYCLES'; c=s.cycles; c.samples=spp; c.use_denoising=True; c.den
 s.render.use_persistent_data=True; s.render.resolution_x,s.render.resolution_y=1920,1080; s.render.resolution_percentage=pct; s.view_settings.view_transform='Khronos PBR Neutral'; s.view_settings.exposure=.25
 cam=bpy.data.cameras.new('c'); co=bpy.data.objects.new('c',cam); s.collection.objects.link(co); s.camera=co; cam.lens=36*14/10.7; cam.dof.use_dof=True; cam.dof.aperture_fstop=.17; cam.clip_end=80
 FR=range(int(fr.split('-')[0]),int(fr.split('-')[1])+1) if '-' in fr else [int(x) for x in fr.split(',')]
+MODE=sys.argv[5] if len(sys.argv)>5 else ''
+def pose(k,flick=None):   # everything in its place for drawing k (flick: take the tiny light flicker of another frame)
+    f=J['frames'][k]; t=f['t']; r=random.Random((k if flick is None else flick)*31+5); boil(k//2); W.pose(f,1); H.pose(s_:=f) if 0 else H.pose(f); C=f['cam']; dist=14/C['z']; co.location=(C['x'],Y0-dist,C['y']+.55); co.rotation_euler=(math.radians(90)-math.atan2(.55,dist),0,0); cam.dof.focus_distance=dist-.35
+    fl=1+r.uniform(-.012,.012); moon.location=(C['x']-6.5,-6.5,7.5); aim(moon,(C['x'],.6,1.6)); moon.data.energy=225*fl; fill.location=(C['x']+6,-8,3.5); aim(fill,(C['x'],0,1.5)); edge.location=(f['x']+1.9,1.25,4.3); aim(edge,(f['x'],Y0,1.6)); keyw.location=(f['x']-1.2,-4.6,3.4); aim(keyw,(f['x']+.2,Y0,1.35))
+    pos,d,tg=W.beam; pk=f['pocket']; dd=(tg-pos).length; sp_=max(24,min(58,math.degrees(2*math.atan(1.08/max(.6,dd)))+9)); W.lamp.spot_size=math.radians(sp_*(1-pk)+44*pk); W.lamp.energy=(205*max(1,dd)**1.9*(1-pk)+1250*pk)*fl; Ln=dd*(1-pk)+3.0*pk; w_=math.tan(W.lamp.spot_size/2*.86)*Ln; cone.matrix_world=Matrix.Translation(pos)@d.to_track_quat('Z','X').to_matrix().to_4x4()@Matrix.Diagonal((w_,w_,Ln*.98,1))
+def shot(p,seed,rect=None,pc=None):   # rect in full-size pixels from the top left
+    R=s.render; R.resolution_percentage=pc or pct; R.use_border=R.use_crop_to_border=rect is not None
+    if rect: X,Y,w,h=rect; R.border_min_x,R.border_max_x,R.border_min_y,R.border_max_y=X/1920,(X+w)/1920,1-(Y+h)/1080,1-Y/1080
+    c.seed=seed; R.filepath=p; bpy.ops.render.render(write_still=True)
+def moved(A,B,z):   # boxes (full size) around everything that differs between two previews; close boxes are joined when that is cheaper
+    D=np.abs(A-B).max(2); D=sum(np.roll(np.roll(D,i,0),j,1) for i in(-1,0,1) for j in(-1,0,1))/9; H_,W_=D.shape; g=8; M=np.array([[(D[y:y+g,x:x+g]>4).any() for x in range(0,W_,g)] for y in range(0,H_,g)]); bx=[]
+    while M.any():
+        st=[tuple(np.argwhere(M)[0])]; M[st[0]]=False; q=[]
+        while st:
+            y,x=st.pop(); q.append((y,x))
+            for v in range(max(0,y-1),min(M.shape[0],y+2)):
+                for u in range(max(0,x-1),min(M.shape[1],x+2)):
+                    if M[v,u]: M[v,u]=False; st.append((v,u))
+        y0,x0=min(v for v,_ in q)*g,min(u for _,u in q)*g; P=np.argwhere(D[y0:(max(v for v,_ in q)+1)*g,x0:(max(u for _,u in q)+1)*g]>4); bx.append([x0+P[:,1].min()-3,y0+P[:,0].min()-3,x0+P[:,1].max()+4,y0+P[:,0].max()+4])
+    cost=lambda b:(b[2]-b[0])*(b[3]-b[1])+.022*W_*H_
+    while len(bx)>1:
+        jn=lambda a,b:[min(a[0],b[0]),min(a[1],b[1]),max(a[2],b[2]),max(a[3],b[3])]; v,i,j=min((cost(jn(bx[i],bx[j]))-cost(bx[i])-cost(bx[j]),i,j) for i in range(len(bx)) for j in range(i))
+        if v>0 and len(bx)<=4: break
+        bx=[b for n,b in enumerate(bx) if n not in(i,j)]+[jn(bx[i],bx[j])]
+    o=[]
+    for x0,y0,x1,y1 in bx: X,Y=max(0,int(x0/z)),max(0,int(y0/z)); o.append([X,Y,min(1920,int(x1/z)+1)-X,min(1080,int(y1/z)+1)-Y])
+    return o
+if MODE=='hold':
+    base,Z_,pv=int(sys.argv[6]),15,f'{TMP}/preview{os.getpid()}.png'; HJ=out+'/hold.json'
+    def small(k):
+        pose(k,base); shot(pv,base,None,Z_); im=bpy.data.images.load(pv); w,h=im.size; px=np.empty(w*h*4,np.float32); im.pixels.foreach_get(px); bpy.data.images.remove(im); return px.reshape(h,w,4)[::-1,:,:3]*255
+    ref=small(base); tot=0
+    for k in FR:
+        if k==base: continue
+        q=time.time(); rs=moved(small(k),ref,Z_/100)
+        for i,rc in enumerate(rs): shot(f'{out}/{k:04d}_{i}.png',k,rc)
+        j_=json.load(open(HJ)) if os.path.exists(HJ) else {}; j_[str(k)]=dict(base=base,rects=rs); json.dump(j_,open(HJ,'w')); print('frame',k,round(time.time()-q,1),f'{len(rs)} pieces, {sum(r[2]*r[3] for r in rs)/20736:.0f}% of the picture',flush=True)
+    FR=[]
 for k in FR:
     p=f'{out}/{k:04d}.png'
     if os.path.exists(p) and '-' in fr: continue
-    f=J['frames'][k]; t=f['t']; r=random.Random(k*31+5); boil(k//2); W.pose(f,1); H.pose(s_:=f) if 0 else H.pose(f); C=f['cam']; dist=14/C['z']; co.location=(C['x'],Y0-dist,C['y']+.55); co.rotation_euler=(math.radians(90)-math.atan2(.55,dist),0,0); cam.dof.focus_distance=dist-.35
-    fl=1+r.uniform(-.012,.012); moon.location=(C['x']-6.5,-6.5,7.5); aim(moon,(C['x'],.6,1.6)); moon.data.energy=225*fl; fill.location=(C['x']+6,-8,3.5); aim(fill,(C['x'],0,1.5)); edge.location=(f['x']+1.9,1.25,4.3); aim(edge,(f['x'],Y0,1.6)); keyw.location=(f['x']-1.2,-4.6,3.4); aim(keyw,(f['x']+.2,Y0,1.35))
-    pos,d,tg=W.beam; pk=f['pocket']; dd=(tg-pos).length; sp_=max(24,min(58,math.degrees(2*math.atan(1.08/max(.6,dd)))+9)); W.lamp.spot_size=math.radians(sp_*(1-pk)+44*pk); W.lamp.energy=(205*max(1,dd)**1.9*(1-pk)+1250*pk)*fl; Ln=dd*(1-pk)+3.0*pk; w_=math.tan(W.lamp.spot_size/2*.86)*Ln; cone.matrix_world=Matrix.Translation(pos)@d.to_track_quat('Z','X').to_matrix().to_4x4()@Matrix.Diagonal((w_,w_,Ln*.98,1))
-    if len(sys.argv)>5:   # only the patch around the sign
+    pose(k)
+    if MODE=='sign':   # only the patch around the sign
         bpy.context.view_layer.update(); q=[world_to_camera_view(s,co,Vector((11.2+u,WALL-.27,1.85+v))) for u in (-.80,.80) for v in (-.26,.26)]; bx=[min(v.x for v in q),max(v.x for v in q),min(v.y for v in q),max(v.y for v in q)]; bx=[max(0,min(1,v)) for v in bx]
         X0,X1,Y0_,Y1=round(bx[0]*1920),round(bx[1]*1920),round(bx[2]*1080),round(bx[3]*1080)
         if X1-X0<8 or Y1-Y0_<8: print('frame',k,'no sign',flush=True); continue

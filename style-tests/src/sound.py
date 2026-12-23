@@ -174,11 +174,13 @@ if __name__=='__main__':
         m,f,v,info=R[s]; y=m+f+v; g=10**((-16-lufs(y[:int(PART*SR)]))/20); print(s,'gain',round(20*np.log10(g),1),'music',round(lufs(m[:int(PART*SR)]),1),'sfx',round(lufs(f[:int(PART*SR)]),1),{k:float(q) for k,q in info.items()}); 
         for k,x in (('music',m),('sfx',f),('voice',v)): put(st[k],x*g,i*PART); 
     # all four at once, in step: four bands in one key, one narrator, everybody's effects; then the question
-    t0=CD+GRID0; k0=int(t0*SR); g0=4*PART; q=np.zeros(N+SR*2); n1=narr()[int(GRID0*SR):]; put(q,eq(n1),g0); w,_=speak(SAY['grid']); put(q,eq(w),g0+GRID+.35); q*=10**((-17-lufs(q))/20)
+    t0=CD+GRID0; k0=int(t0*SR); g0=4*PART; q=np.zeros(N+SR*2); n1=narr()[int(GRID0*SR):]; put(q,eq(n1),g0); w,_=speak(SAY['grid']); put(q,eq(w),g0+GRID+.62); q*=10**((-17-lufs(q))/20)
     F=lambda x:x[k0:]*np.minimum(1,np.arange(len(x)-k0)/(.02*SR))[:,None]
     M=[music(s)[0] for s in STY]; B=sum(F(m) for m in M[:3])*.62+F(oldfilm(M[3],170,4600,1.6))*.55; X=np.zeros_like(out); put(X,B,g0)
-    C=Cue('question',0,120,.5); [C.ns(p,.5*k*.6,.4,n,76+4*k) for p in('mar','pizz','kal') for k,n in enumerate(('A4','C#5','E5'))]; dry,send=C.play(None); dry*=10**((-24-lufs(dry))/20); put(X,dry,g0+GRID+1.75-.5)
-    X=X*duck(q,7); X*=10**((-20.5-lufs(X[int(g0*SR):int((g0+GRID)*SR)]))/20); put(st['music'],X[int(g0*SR):],g0); E=sum(F(effects(s)) for s in STY)*.55; put(st['sfx'],E,g0); put(st['voice'],np.stack([q,q],1)[int(g0*SR):],g0)
+    C=Cue('question',0,120,.5); [C.ns(p,.5*k*.6,.4,n,76+4*k) for p in('mar','pizz','kal') for k,n in enumerate(('A4','C#5','E5'))]; dry,send=C.play(None); dry*=10**((-24-lufs(dry))/20); put(X,dry,g0+GRID+1.95-.5)
+    X=X*duck(q,7); X*=10**((-20.5-lufs(X[int(g0*SR):int((g0+GRID)*SR)]))/20); put(st['music'],X[int(g0*SR):],g0); E=sum(F(effects(s)) for s in STY)*.55; put(st['sfx'],E,g0)
+    for i,f in enumerate((330,392,440,523)): u=pop(f); u=u/np.abs(u).max()*.20; r=.35+.3*(i%2); put(st['sfx'],np.stack([u*(1-r)*2,u*r*2],1),g0+GRID+.04+.15*i)   # the four names
+    put(st['voice'],np.stack([q,q],1)[int(g0*SR):],g0)
     x=sum(st.values()); x[-SR*2-int(.5*SR):-SR*2]*=np.linspace(1,0,int(.5*SR))[:,None]; x=x[:N]
     for _ in range(3): x=limit(x*10**((-16-lufs(x))/20),10**(-1.9/20))
     print('reel',round(len(x)/SR,2),'s',round(lufs(x),2),'LUFS',round(20*np.log10(tp(x)),2),'dBTP'); sf.write(HERE+'/audio/reel.wav',x.astype(np.float32),SR,subtype='PCM_24')
