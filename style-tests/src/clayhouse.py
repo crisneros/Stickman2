@@ -90,7 +90,7 @@ class House:
         mt=lambda P,r=.0125: tube([(x,-.112+.25*x*x,z) for x,z in P],r,8,14); lip=clay('lip','#A83A40',.45); s.pm=[add('pm0',mt([(-.075,-.175),(0,-.205),(.085,-.160)]),lip,h,l=0),add('pm1',sphere((.052,.016,.070),(0,-.105,-.205),18,12),clay('mouthin','#7E1F22'),h,l=0),add('pm2',mt([(-.080,-.225),(0,-.185),(.080,-.225)]),lip,h,l=0)]
         for sg in (-1,1): add(f'psl{sg}',tube([(sg*.46,-.14,-.62),(sg*.36,-.19,-.80),(sg*.06,-.21,-.84)],[.115,.10,.08],14,14),clay('dress','#6A2F4A'),g,l=.006)
         add('phd',fuse('phd',[sphere((.105,.05,.065),(.03,-.24,-.80),18,12),sphere((.09,.045,.055),(-.06,-.25,-.85),18,12)],.016,3),psk,g,l=0)
-        add('plq',rbox((.86,.05,.17),.02,(0,-.125,-PH-.09)),clay('plaque','#8C5A1E',.4,metal=.4),g,l=.003); s_=text('plt','PRICELESS',font,.135,.008,.004); ob('plt',s_,gold,g,(0,-.158,-PH-.09),lumps=0)
+        add('plq',rbox((1.06,.05,.225),.03,(0,-.150,-PH-.10)),clay('plaque','#F0C250',.5,bump=.35,var=.06),g,l=.003); cu=bpy.data.curves.new('plt','FONT'); cu.body='PRICELESS'; cu.font=font; cu.size=.188; cu.offset=-.0045; cu.space_character=1.24; cu.extrude=.008; cu.align_x=cu.align_y='CENTER'; ob('plt',cur2mesh('plt',cu,None),clay('signink','#2E1206',.7,bump=0,var=0),g,(0,-.182,-PH-.10),lumps=0)
         # wall clock at two in the morning
         cx,cz=13.05,3.25; g=empty('clock',None,(cx,WALL-.14,cz)); add('ckb',rbox((.70,.26,.86),.05,(0,0,0),10,3),red,g,l=.010); 
         for sg in (-1,1): add(f'ckr{sg}',rot(rbox((.66,.36,.11),.04,(0,0,0),8,3),sg*.70,'y') ,wd2,g,(sg*.235,-.02,.50),l=.008)

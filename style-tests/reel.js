@@ -1,12 +1,12 @@
 // Joins the reel: 4 x (title card + scene), then all four side by side in step, then the question.
-// node reel.js workDir audio.wav out.mp4
+// node reel.js workDir audio.wav out.mp4        (out.jpg = only the picture with the four names; HERO=seconds picks another moment)
 //   workDir holds  <style>/<style>.mkv (scenes), hose/hose_open.mkv (1930s from 6.25 s, without the closing iris), cards/<style>_card.mkv
-//   env: STYLE_FONTS, CLAY_FRAMES (Blender frames), CLAY_CAP (clay caption sheets)
+//   env: STYLE_FONTS, CLAY_FRAMES (Blender frames), CLAY_CAP (clay caption sheets), CLAY_SIGN (sign pass)
 const {createCanvas,loadImage,GlobalFonts}=require('@napi-rs/canvas'),{execFileSync:run}=require('child_process'),fs=require('fs');
 const [,,D,AU,OUT]=process.argv,FD=process.env.STYLE_FONTS;GlobalFonts.registerFromPath(FD+'/fredoka-700-normal.ttf','Fred');
 const S=['clay','paper','water','hose'],NAME=['Clay','Cut paper','Watercolor','1930s cartoon'];
-const DISC=[[960,383,133],[960,372,140],[960,356,146],[960,378,178]];                         // where the number sits on each title card
-const G0=6.25,GRID=5.75,HOLD=3.25,HERO=10.17,qw=948,qh=533,PX=[8,964],PY=[4,543];             // grid start in the scene, lengths, picture for the question
+const DISC=[[961,373,126],[960,372,140],[960,356,146],[960,378,178]];                         // where the number sits on each title card
+const G0=6.25,GRID=5.75,HOLD=3.25,HERO=+process.env.HERO||10.17,qw=948,qh=533,PX=[8,964],PY=[4,543];             // grid start in the scene, lengths, picture for the question
 const scene=s=>`${D}/${s}/${s}.mkv`,card=s=>`${D}/cards/${s}_card.mkv`,ff=a=>run('ffmpeg',['-loglevel','error','-y',...a],{stdio:'inherit'});
 (async()=>{
   const T=D+'/tmp/';fs.mkdirSync(T,{recursive:true});
@@ -14,7 +14,7 @@ const scene=s=>`${D}/${s}/${s}.mkv`,card=s=>`${D}/cards/${s}_card.mkv`,ff=a=>run
   for(let i=0;i<4;i++){const s=S[i];
     ff(['-ss',i===3?'1.5':'1.7','-i',card(s),'-frames:v','1','-vf','scale=in_color_matrix=bt601:in_range=tv,format=rgb24',`${T}c${i}.png`]);
     // the same moment of each scene, drawn again without its caption
-    if(i===0)run('node',[__dirname+'/src/claypost.js',process.env.CLAY_FRAMES,process.env.CLAY_CAP,T+'h0.jpg','122'],{stdio:'inherit',env:{...process.env,NOCAP:'1'}});
+    if(i===0)run('node',[__dirname+'/src/claypost.js',process.env.CLAY_FRAMES,process.env.CLAY_CAP,T+'h0.jpg',String(Math.round(HERO*12))],{stdio:'inherit',env:{...process.env,NOCAP:'1'}});
     else{const c=createCanvas(1920,1080);require('./src/chor.js').lineAt=()=>null;require(`./src/${s}.js`).render(c.getContext('2d'),HERO);fs.writeFileSync(`${T}h${i}.jpg`,c.toBuffer('image/jpeg',96))}
     // number badge, cut out of the title card
     const im=await loadImage(`${T}c${i}.png`),[cx,cy,r]=DISC[i],c=createCanvas(300,300),x=c.getContext('2d');x.beginPath();x.arc(150,150,140,0,7);x.clip();x.drawImage(im,cx-r,cy-r,2*r,2*r,10,10,280,280);badge.push(c)}
@@ -23,6 +23,7 @@ const scene=s=>`${D}/${s}/${s}.mkv`,card=s=>`${D}/cards/${s}_card.mkv`,ff=a=>run
   for(let i=0;i<4;i++){const X=PX[i%2],Y=PY[i>>1];put(o,i,X+18,Y+16,92);
     e.drawImage(await loadImage(`${T}h${i}.jpg`),X,Y,qw,qh);const g=e.createLinearGradient(0,Y+qh-190,0,Y+qh);g.addColorStop(0,'rgba(5,5,20,0)');g.addColorStop(.55,'rgba(5,5,20,.78)');g.addColorStop(1,'rgba(5,5,20,.92)');e.fillStyle=g;e.fillRect(X,Y+qh-190,qw,190);
     put(e,i,X+26,Y+qh-146,128);e.font='78px Fred';e.textBaseline='middle';e.fillStyle='#fff';e.shadowColor='rgba(0,0,10,.8)';e.shadowBlur=14;e.fillText(NAME[i],X+176,Y+qh-78);e.shadowColor='transparent'}
+  if(OUT.endsWith('.jpg')){fs.writeFileSync(OUT,end.toBuffer('image/jpeg',93));return}
   fs.writeFileSync(T+'over.png',over.toBuffer('image/png'));fs.writeFileSync(T+'end.png',end.toBuffer('image/png'));
   // the clips are bt601 (what ffmpeg makes from RGB); the film is bt709
   const M='in_color_matrix=bt601:out_color_matrix=bt709:in_range=tv:out_range=tv',inp=[],f=[];

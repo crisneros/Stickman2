@@ -1,11 +1,12 @@
-"""Look 1: clay stop-motion. python clay.py outdir frames(e.g. 0-143 or 12,50) percent samples   (Blender's Cycles, processor only)"""
+"""Look 1: clay stop-motion. python clay.py outdir frames(e.g. 0-143 or 12,50) percent samples [sign]   (Blender's Cycles, processor only)
+sign = a second pass with only the patch around the PRICELESS sign, sharper and with more samples, plus sign.json with its place in the picture"""
 import sys,json,time,os; HERE=os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0,HERE); sys.dont_write_bytecode=True
 import bpy
 bpy.ops.wm.read_factory_settings(use_empty=True)
 from claykit import *
 out,fr,pct,spp=sys.argv[1],sys.argv[2],int(sys.argv[3]),int(sys.argv[4]); TMP=os.environ['CLAY_TMP']; os.makedirs(out,exist_ok=True)
 MAP=TMP+'/print.png'; print_map(MAP); im=bpy.data.images.load(MAP); im.name='clayprint'; im.colorspace_settings.name='Non-Color'
-from claywren import *; from clayhouse import *
+from claywren import *; from clayhouse import *; from bpy_extras.object_utils import world_to_camera_view
 J=json.load(open(HERE+'/chor.json')); font=bpy.data.fonts.load(TMP+'/fred.ttf'); t0=time.time(); W=Wren(); H=House(font); s=bpy.context.scene; print('built',round(time.time()-t0,1),flush=True)
 def light(kind,e,col,size=1,loc=(0,0,0),tgt=None,**k):
     l=bpy.data.lights.new('l',kind); l.energy=e; l.color=col
@@ -45,4 +46,9 @@ for k in FR:
     f=J['frames'][k]; t=f['t']; r=random.Random(k*31+5); boil(k//2); W.pose(f,1); H.pose(s_:=f) if 0 else H.pose(f); C=f['cam']; dist=14/C['z']; co.location=(C['x'],Y0-dist,C['y']+.55); co.rotation_euler=(math.radians(90)-math.atan2(.55,dist),0,0); cam.dof.focus_distance=dist-.35
     fl=1+r.uniform(-.012,.012); moon.location=(C['x']-6.5,-6.5,7.5); aim(moon,(C['x'],.6,1.6)); moon.data.energy=225*fl; fill.location=(C['x']+6,-8,3.5); aim(fill,(C['x'],0,1.5)); edge.location=(f['x']+1.9,1.25,4.3); aim(edge,(f['x'],Y0,1.6)); keyw.location=(f['x']-1.2,-4.6,3.4); aim(keyw,(f['x']+.2,Y0,1.35))
     pos,d,tg=W.beam; pk=f['pocket']; dd=(tg-pos).length; sp_=max(24,min(58,math.degrees(2*math.atan(1.08/max(.6,dd)))+9)); W.lamp.spot_size=math.radians(sp_*(1-pk)+44*pk); W.lamp.energy=(205*max(1,dd)**1.9*(1-pk)+1250*pk)*fl; Ln=dd*(1-pk)+3.0*pk; w_=math.tan(W.lamp.spot_size/2*.86)*Ln; cone.matrix_world=Matrix.Translation(pos)@d.to_track_quat('Z','X').to_matrix().to_4x4()@Matrix.Diagonal((w_,w_,Ln*.98,1))
+    if len(sys.argv)>5:   # only the patch around the sign
+        bpy.context.view_layer.update(); q=[world_to_camera_view(s,co,Vector((11.2+u,WALL-.27,1.85+v))) for u in (-.80,.80) for v in (-.26,.26)]; bx=[min(v.x for v in q),max(v.x for v in q),min(v.y for v in q),max(v.y for v in q)]; bx=[max(0,min(1,v)) for v in bx]
+        X0,X1,Y0_,Y1=round(bx[0]*1920),round(bx[1]*1920),round(bx[2]*1080),round(bx[3]*1080)
+        if X1-X0<8 or Y1-Y0_<8: print('frame',k,'no sign',flush=True); continue
+        c.samples=max(spp,32); cam.dof.aperture_fstop=.8; s.render.use_border=s.render.use_crop_to_border=True; s.render.border_min_x,s.render.border_max_x,s.render.border_min_y,s.render.border_max_y=X0/1920,X1/1920,Y0_/1080,Y1/1080; SG=out+'/sign.json'; j_=json.load(open(SG)) if os.path.exists(SG) else {}; j_[str(k)]=[X0,1080-Y1,X1-X0,Y1-Y0_]; json.dump(j_,open(SG,'w'))
     c.seed=k; s.render.filepath=p; q=time.time(); bpy.ops.render.render(write_still=True); print('frame',k,round(time.time()-q,1),flush=True)

@@ -1,15 +1,18 @@
 // Look 1, last step: soft glow, vignette and the clay captions on top of the Blender frames.
 // node src/claypost.js framesDir capDir out.mkv [from-to]      or   ... out.jpg k k k   (contact sheet)
+// env CLAY_SIGN = folder of the sign pass (clay.py ... sign), blended in over the frames
 const {createCanvas,loadImage}=require('@napi-rs/canvas'),{spawn}=require('child_process'),fs=require('fs');const CH=require('./chor.js');const {min,max,round,sin,cos,PI}=Math,{pr,ss}=CH,W=1920,H=1080,BASE=95,GAP=30,Y=1004;
 const [,,FD,CD_,out,...a]=process.argv,CAP=JSON.parse(fs.readFileSync(CD_+'/cap.json')),pad=k=>String(k).padStart(4,'0');
 const A=createCanvas(W,H),x=A.getContext('2d'),B=createCanvas(W/4,H/4),b=B.getContext('2d'),V=(()=>{const c=createCanvas(W,H),y=c.getContext('2d'),g=y.createRadialGradient(960,500,520,960,540,1180);g.addColorStop(0,'rgba(6,6,30,0)');g.addColorStop(1,'rgba(6,6,30,.26)');y.fillStyle=g;y.fillRect(0,0,W,H);return c})();
 // lift the shadows so the night room also reads on a phone; what the flashlight touches stays as it is
 const LUT=[1,1,1.03].map(q=>Uint8ClampedArray.from({length:256},(_,i)=>{const v=i/255,g=Math.pow(v,.80);return round(255*min(1,(g+(v-g)*v)*(1+(q-1)*(1-v))))}));
 function lift(){const d=x.getImageData(0,0,W,H),p=d.data,[r,g,b]=LUT;for(let i=0;i<p.length;i+=4){p[i]=r[p[i]];p[i+1]=g[p[i+1]];p[i+2]=b[p[i+2]]}x.putImageData(d,0,0)}
+const SD=process.env.CLAY_SIGN,SG=SD?JSON.parse(fs.readFileSync(SD+'/sign.json')):{},Z=createCanvas(520,240),z=Z.getContext('2d');
+async function sign(k){const q=SG[k];if(!q)return;const [X,Y,w,h]=q,im=await loadImage(`${SD}/${pad(k)}.png`),e=9,l=X<=0?-60:e,r=X+w>=W?w+60:w-e;z.globalCompositeOperation='source-over';z.clearRect(0,0,520,240);z.drawImage(im,0,0);z.globalCompositeOperation='destination-in';z.filter=`blur(${e/2.4}px)`;z.fillStyle='#000';z.fillRect(l,e,r-l,h-2*e);z.filter='none';x.drawImage(Z,0,0,w,h,X,Y,w,h)}
 let SH;async function init(){SH={};for(const n of['w0','w1','y0','y1'])SH[n]=await loadImage(`${CD_}/${n}.png`)}
 function caption(t,k){const l=CH.lineAt(t);if(!l||process.env.NOCAP)return;const N=w=>Math.floor((t-(w[1]-.06))*12+1e-6),on=l.w.reduce((p,w,j)=>N(w)>=0?j:p,-1),R=l.w.map(w=>CAP.words[w[0]]),wd=R.map(r=>r[2]-20),tw=wd.reduce((p,q)=>p+q,0)+GAP*(wd.length-1),s=min(1,1640/tw),out_=pr(t,l.t1-.12,.12);let X=960-tw*s/2;
   l.w.forEach((w,j)=>{const n=N(w);if(n>=0&&out_<1){const r=R[j],q=n===0?[1.10,.66]:n===1?[.94,1.12]:n===2?[1.03,.97]:[1,1],v=(k>>1)%2,ang=((j*37)%11-5)*.004;x.save();x.translate(X+wd[j]*s/2,Y+out_*70);x.rotate(ang);x.scale(s*q[0],s*q[1]);const im=SH[(j===on?'y':'w')+v],put=()=>x.drawImage(im,r[0],r[1],r[2],r[3],-r[2]/2,-BASE,r[2],r[3]);x.shadowColor='rgba(4,4,20,.85)';x.shadowBlur=26*s;x.shadowOffsetY=9*s;put();x.shadowBlur=7*s;x.shadowOffsetY=4*s;put();x.shadowColor='transparent';put();x.restore()}X+=(wd[j]+GAP)*s})}
-async function frame(k){const im=await loadImage(`${FD}/${pad(k)}.png`),t=k/12;x.globalAlpha=1;x.globalCompositeOperation='source-over';x.drawImage(im,0,0,W,H);lift();
+async function frame(k){const im=await loadImage(`${FD}/${pad(k)}.png`),t=k/12;x.globalAlpha=1;x.globalCompositeOperation='source-over';x.drawImage(im,0,0,W,H);await sign(k);lift();
   // glow: only what is brighter than the room
   b.globalCompositeOperation='source-over';b.filter='brightness(.72) contrast(1.9)';b.drawImage(im,0,0,W/4,H/4);b.filter='blur(9px)';b.drawImage(B,0,0);b.filter='none';x.globalCompositeOperation='screen';x.globalAlpha=.20;x.imageSmoothingQuality='high';x.drawImage(B,0,0,W,H);x.globalCompositeOperation='source-over';x.globalAlpha=1;x.drawImage(V,0,0);caption(t,k)}
 (async()=>{await init();if(out.endsWith('.jpg')){const n=a.length,c=n>1?2:1,z=c>1?.5:1,S=createCanvas(W*z*c,H*z*Math.ceil(n/c)),y=S.getContext('2d');for(let i=0;i<n;i++){await frame(+a[i]);y.drawImage(A,(i%c)*W*z,(i/c|0)*H*z,W*z,H*z)}fs.writeFileSync(out,S.toBuffer('image/jpeg',92));return}

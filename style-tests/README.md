@@ -42,11 +42,13 @@ First install what `../broken-things/README.md` lists (including its sounds and 
     mkdir -p $W/clay-tmp $W/clay && cp fonts/fredoka-700-normal.ttf $W/clay-tmp/fred.ttf && export CLAY_TMP=$W/clay-tmp
     node src/chor.js 12 > src/chor.json
     python src/clay.py $W/clayframes 0-143 100 8         # skips frames that exist
+    python src/clay.py $W/sign 16-143 100 8 sign         # second pass, only the PRICELESS sign, sharp enough to read
     python src/claytext.py cap $W/cap 100 24
     python src/claytext.py card $W/claycard 100 8
-    node src/claypost.js $W/clayframes $W/cap $W/clay/clay.mkv
+    export CLAY_FRAMES=$W/clayframes CLAY_CAP=$W/cap CLAY_SIGN=$W/sign
+    node src/claypost.js $CLAY_FRAMES $CLAY_CAP $W/clay/clay.mkv
     ffmpeg -framerate 12 -i $W/claycard/%04d.png -c:v libx264 -qp 6 -pix_fmt yuv444p $W/cards/clay_card.mkv
 
     # sound and reel
     python3 src/sound.py
-    mkdir -p dist && CLAY_FRAMES=$W/clayframes CLAY_CAP=$W/cap node reel.js $W audio/reel.wav dist/four-styles.mp4
+    mkdir -p dist && node reel.js $W audio/reel.wav dist/four-styles.mp4
