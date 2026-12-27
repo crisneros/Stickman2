@@ -1,0 +1,176 @@
+"""Every sound effect in the film. Cartoon sounds (slide whistles, zips, boings, an elephant, an opera singer, a cannon) are made with numpy;
+doors, paper, dishes, horses and crowds are free recordings from mixkit.co (get_sounds.py fetches them). Helpers come from ../broken-things/sfx.py."""
+import sys,os,importlib.util,numpy as np,soundfile as sf
+HERE=os.path.dirname(os.path.abspath(__file__)); os.chdir(HERE); _s=importlib.util.spec_from_file_location('base',os.path.join(HERE,'..','broken-things','sfx.py')); base=importlib.util.module_from_spec(_s); _s.loader.exec_module(base)
+from scipy.signal import butter,sosfilt,resample_poly
+SR=48000; tt,bp,lp,hp,ex,hz,sw,env,seq,nm,mk,bell,thud,pop,tick,tree,puff,cloth,loopbed,fades,step,sq=(getattr(base,n) for n in 'tt bp lp hp ex hz sw env seq nm mk bell thud pop tick tree puff cloth loopbed fades step sq'.split())
+nz=lambda d:base.R.normal(0,1,int(d*SR)); rnd=lambda a,b:base.R.uniform(a,b)
+def vox(n,rate=1.): x,r=sf.read(f'audio/.vox/{n}.wav'); from fractions import Fraction; f=Fraction(SR/r/rate).limit_denominator(200); return env(nm(resample_poly(x,f.numerator,f.denominator)),.004,.04)
+def whistle(f0,f1,d,vib=.008,c=1.,rate=7.):   # a slide whistle
+    t=tt(d); f=f0*(f1/f0)**((t/d)**c)*(1+vib*np.sin(2*np.pi*rate*t)); p=2*np.pi*np.cumsum(f)/SR; b=nz(d); return env(np.sin(p)+.16*np.sin(2*p)+.05*np.sin(3*p)+.07*bp(b,min(f0,f1)*.9,max(f0,f1)*3),.03,.07)
+def form(src,F):   # a mouth: resonances (frequency, width, loudness)
+    o=0
+    for f,w,g in F: o=o+g*bp(src,max(60,f-w/2),f+w/2,1)
+    return o
+def saw(f,n=24,tilt=1.): p=2*np.pi*np.cumsum(f)/SR; return sum(np.sin(k*p)/k**tilt*(f*k<9000) for k in range(1,n))
+def soprano(ns,d,gl=.09):   # [(start, midi)], then held with a wide wobble
+    t=tt(d); m=np.full(len(t),float(ns[0][1]))
+    for a,k in ns[1:]: u=np.clip((t-a)/gl,0,1); m=m+(k-m)*(u*u*(3-2*u))
+    v=np.minimum(1,t/.35); f=440*2**((m+.55*v*np.sin(2*np.pi*5.9*t+.4*np.sin(2*np.pi*.8*t))-69)/12); p=2*np.pi*np.cumsum(f)/SR; s=saw(f,16,.9)+.02*nz(d); y=.030*np.sin(p)+.014*np.sin(2*p)+.004*np.sin(3*p)+.02*form(s,((800,160,1.),(1200,180,.75),(2850,320,.55),(3500,350,.42),(4800,600,.15))); return env(nm(y*(1+.12*np.sin(2*np.pi*5.9*t+1))),.05,.16)
+def elephant(k=0):
+    d=(1.15,.95)[k%2]; t=tt(d); u=t/d; f=(340+520*np.minimum(1,u/.22)**.7-180*np.clip((u-.55)/.45,0,1))*(1+.03*np.sin(2*np.pi*23*t)*np.clip(u*3,0,1)); s=saw(f,22,.55)+.35*nz(d); y=form(s,((900,300,1.),(1700,500,.9),(2900,700,.5)))*(1+.35*np.sin(2*np.pi*31*t)*(u>.2)); return env(nm(np.tanh(nm(y)*2.6)),.05,.22)
+def gull(k=0,n=1):
+    def one(p,d): t=tt(d); u=t/d; f=p*(1+.42*np.sin(np.pi*np.minimum(1,u/.62))**1.2-.16*np.clip((u-.6)/.4,0,1)); q=2*np.pi*np.cumsum(f)/SR; y=sum(g*np.sin((h+1)*q) for h,g in enumerate((.7,1.,.75,.4,.25,.12)))+.12*bp(nz(d),1500,6000); return env(y*np.sin(np.pi*u)**.45,.02,.08)
+    r=np.random.default_rng(7+k); return nm(seq(*[(i*.37+r.uniform(0,.04),one(r.uniform(1010,1150)*(1-.03*i),.30 if i else .42)*(1-.16*i)) for i in range(n)]))
+def surf(d,seed=1,rate=.16,lo=.25):   # small waves running up a beach
+    r=np.random.default_rng(seed); t=tt(d); n=r.normal(0,1,len(t)); a=np.zeros(len(t)); s=-r.uniform(0,3)
+    while s<d: q=t-s; w=r.uniform(4.2,6.2); a+=np.where((q>0)&(q<w),np.sin(np.pi*np.clip(q/w,0,1))**2*(1.2-.5*q/w),0)*r.uniform(.6,1.); s+=1/rate*r.uniform(.42,.62)
+    return fades(lp(n,420)*(1.1+a*1.2)+bp(n,500,3400)*(.05+a*.55)+hp(n,3500)*a**2*.16,.5,1.)
+def night(d,k=0): x=loopbed(1789,1.,11.,d,.8)*.5; return fades(x+lp(nz(d),260)*.25,.4,1.)
+def snap(): d=.09; return env(bp(nz(d),1500,4200)*ex(d,85)+.8*np.sin(2*np.pi*2050*tt(d))*ex(d,95)+.4*np.sin(2*np.pi*1180*tt(d))*ex(d,110),.0006,.02)
+def wood(f,d=.12,k=42): return env(np.sin(2*np.pi*f*tt(d))*ex(d,k)+.45*np.sin(2*np.pi*f*2.71*tt(d))*ex(d,k*1.7)+.25*bp(nz(d),f,min(f*5,12000))*ex(d,120),.0008,.02)
+def crack(): d=.34; return nm(env(hp(nz(d),1600)*ex(d,70)+.55*bp(nz(d),500,3000)*ex(d,26)+.10*hp(nz(d),2500)*ex(d,9),.0004,.05))
+def splash(d=1.1,big=1.): 
+    n=nz(d); t=tt(d); x=bp(n,300,2600)*ex(d,5.5)*np.minimum(1,t/.018)+hp(n,2400)*ex(d,3.6)*.45*np.minimum(1,t/.05)+lp(n,260)*ex(d,9)*1.4*big; x=env(x,.002,d*.5); r=np.random.default_rng(4); return nm(seq((0,x),*[(r.uniform(.25,d+.25),mk(1317,.05,.25,r.uniform(1.1,2.2))*r.uniform(.04,.16)) for _ in range(int(9*big)+4)]))
+def bub(k=0,n=7): r=np.random.default_rng(20+k); return nm(seq(*[(i*.085+r.uniform(0,.03),mk(1317,.04,.30,r.uniform(.75,1.7))*r.uniform(.4,1.)) for i in range(n)]))
+def rumble(d,f=26,depth=.8): t=tt(d); n=nz(d); return bp(n,55,620)*(1-depth+depth*np.abs(np.sin(np.pi*f*t+.6*np.sin(2*np.pi*.9*t)))**1.4)
+def roar(i,rate,d): x=mk(i,.13 if i==13 else .02,None,rate,fo=.2); y=np.pad(x,(0,max(0,int(d*SR)-len(x))))[:int(d*SR)]; return nm(np.tanh(nm(y)*1.8+.35*nm(rumble(d,31))*np.sin(np.pi*np.clip(tt(d)/d,0,1))**.6))
+def cymbal(d=2.2): t=tt(d); r=np.random.default_rng(6); return nm(hp(sum(np.sin(2*np.pi*f*t+r.uniform(0,6)) for f in r.uniform(900,9500,70))*.12+nz(d)*.8,1100)*np.exp(-t*2.1)*np.minimum(1,t/.0015))
+def crowdooh(d=1.5):   # everybody at once: ooooh
+    r=np.random.default_rng(3); o=0
+    for i in range(16): t=tt(d); f0=r.uniform(120,330); u=t/d; f=f0*(1+.28*np.sin(np.pi*np.clip(u*1.05-r.uniform(0,.12),0,1)))*(1+.006*np.sin(2*np.pi*r.uniform(4,6)*t+i)); o=o+form(saw(f,18,1.1)+.03*nz(d),((380,130,1.),(840,180,.5),(2400,400,.08)))*np.minimum(1,np.clip(t-r.uniform(0,.14),0,1)/.12)
+    return env(nm(o+.12*nm(lp(nz(d),900))*np.abs(o).max()),.05,.4)
+AIR={'birds','camerarun','crickets','crowd','nightair','purr','rain','rainwin','sea','wind','applause','gulls'}   # sounds that lie under a stretch of film
+SILENT={'tinysad','tada'}   # the band plays these
+def make(n,k=0,x=0,d=5.,sc=''):
+    """n name, k how many of this sound came before, x length asked for, d time until the next one or the end of the scene, sc scene"""
+    L=x or d
+    if n=='applause': return fades(mk(477 if k==0 else 506,.35,.35+min(L,8.5 if k==0 else 11)),.25,2.2)
+    if n=='bell':
+        if sc=='wed': return nm(seq(*[(i*.17,bell(1318,1.5,3.4,((1,1),(2.02,.5),(2.98,.38),(5.4,.16)))+.35*tick(4200,.02).sum()*0) for i in range(3)]))
+        return base.church(277,3.0)*.9
+    if n=='bodyfall': return nm(seq((0,thud(58,.5)),(.01,mk(756,.09,.7,.9)*.55),(.16,thud(80,.22)*.45)))
+    if n=='bones': return nm(seq(*[(i*.055+.008*(i%3),wood((880,1175,988,1397,1047,784,1319,932)[i%8]*1.3,.1,48)*(1-.06*i)) for i in range(10)]))
+    if n=='bonk': return nm(seq((0,env(sw(760,330,.30,.6)*ex(.30,9),.001,.05)),(0,wood(620,.2,26)*.8),(0,thud(70,.4)*.8),(0,mk(2920,.02,.25,.9)*.6)))
+    if n=='boom': return nm(seq((0,env(sw(120,52,.9,.35)*ex(.9,4.6),.002,.2)),(0,lp(nz(.3),900)*ex(.3,30)*.8)))
+    if n=='breath': q=.62; t=tt(q); return env(bp(nz(q),500,2600)*np.sin(np.pi*t/q)**.8*(1-.3*t/q)+.3*hp(nz(q),3000)*np.sin(np.pi*t/q)**2,.05,.2)
+    if n=='bubble': return bub(k,9 if k==0 else 6)
+    if n=='camerarun': q=min(L,8.2); return fades(seq(*[(i/15.,tick(2300 if i%2 else 1700,.022)*(.8+.2*((i*7)%3))+0) for i in range(int(q*15)-1)],(q,np.zeros(10)))+.12*bp(nz(q+10/SR),180,900)[:int(q*SR)+10],.05,.4)
+    if n=='cannon': return nm(seq((0,env(sw(150,34,1.1,.3)*ex(1.1,3.4),.001,.3)*1.2),(0,mk(1343,1.93,4.4,1.05,fi=.001,fo=1.)*.9),(0,lp(nz(.2),2600)*ex(.2,28))))
+    if n=='chairland': return nm(seq((0,thud(74,.35)),(0,mk(1016,.05,.5,.8)*.5),(.02,mk(176,.2,.8,.9)*.5),(.30,wood(520)*.4),(.42,wood(470)*.3)))
+    if n=='chime': return seq(*[(i*.10,bell(f,1.5,3.6)*(1-.12*i)) for i,f in enumerate((1396.9,1760,2093,2793.8))])
+    if n=='clank': return nm(seq((0,mk(3158,0,.7,.95)),(0,bell(622,.8,7,((1,1),(2.31,.8),(3.9,.6),(5.8,.35)))*.6),(.23,mk(2183,.01,.5,.8)*.5),(.38,mk(2183,.01,.4,1.0)*.3)))
+    if n=='clapper': return nm(seq((0,wood(980,.12,60)),(0,mk(2182,.03,.25,1.7)),(0,bp(nz(.08),1200,6000)*ex(.08,90))))
+    if n=='clink': return nm(seq((0,mk(2933,0,.5,(1.18,1.3,1.24,1.36)[k%4])*.9),(.012,bell((1480,1568,1661,1397)[k%4],.5,11,((1,1),(2.4,.5),(4.1,.3)))*.22)))
+    if n=='clockslow': return nm(seq(*[(i*.9,mk(1059,.09 if i%2==0 else .58,.19 if i%2==0 else .68,.62)*(1-.2*i)) for i in range(3)]))
+    if n=='clunk': return nm(seq((0,mk(2582,0,.35,.8+.03*k)),(0,thud(88+5*k,.2)*.7),(.02,mk(2593,.08,.34,.7+.05*k,fo=.2)*.22))) if sc=='thu' else base.make('clunk',k,0,d,sc)
+    if n=='cork': return nm(seq((0,env(sw(330,1050,.10,.6)*ex(.10,10),.001,.02)),(0,lp(nz(.12),1800)*ex(.12,45)*.9),(.012,bp(nz(.18),900,4000)*ex(.18,40)*.3)))
+    if n=='crash': return nm(seq((0,base.make('crash')),(.0,cymbal(1.8)*.35)))
+    if n=='crowd': return fades(loopbed(368 if sc=='circus' else 444,1.0,9.5 if sc=='circus' else 12,L,.8),.35,1.4)
+    if n=='crowdooh': return crowdooh(1.7)
+    if n=='cymbalcrash': return nm(seq((0,mk(3141,.03,1.4)*.7),(0,cymbal(2.4)),(.05,thud(62,.5)),(.22,wood(700)*.4),(.34,mk(2933,0,.5,.8)*.4),(.62,mk(3158,0,.6,1.2)*.35),(.9,mk(2183,.01,.4,1.3)*.25)))
+    if n=='deckstep': return nm(seq((0,wood((196,175)[k%2],.14,30)*.8),(0,mk(837,.09,.32,(.95,.88)[k%2],fo=.08)*.8),(0,thud((104,94)[k%2],.14)*.5)))
+    if n=='ding': return bell(1760,1.6,3.2)
+    if n=='door': return nm(seq((0,mk(195,.08,.95,1.25,fo=.15)*.8),(.0,mk(2579,0,.2,.8)*.5)))
+    if n=='drumbreak': return nm(seq((0,env(sw(210,70,.5,.4)*ex(.5,8),.001,.1)),(0,base.make('rip',0)*.55),(.01,bp(nz(.35),700,5000)*ex(.35,16)*.6),(0,thud(70,.4)*.7)))
+    if n=='drumfar': return lp(seq((0,env(sw(112,58,.42,.4)*ex(.42,9),.003,.1)),(0,lp(nz(.12),700)*ex(.12,40)*.5)),900)
+    if n=='elephant': return elephant(k)
+    if n=='fingersnap': return snap()
+    if n=='fist': return nm(seq((0,thud(82,.35)),(0,mk(837,.09,.32,.7)*.8),(.05,mk(2933,0,.3,1.5)*.22)))
+    if n=='flap': return nm(seq((0,cloth(.28,16)),(.20,cloth(.24,14)*.8),(.38,cloth(.3,12)*.6))) if sc!='fine' else nm(seq((0,cloth(.4,9)),(.1,thud(90,.18)*.4)))
+    if n=='flashbulb': return nm(seq((0,mk(1440,.13,.24,1.)*.7),(.012,puff(.34,900,7500)*.9),(.012,lp(nz(.12),500)*ex(.12,40)*.7)))
+    if n=='fuse': q=.8; r=np.random.default_rng(9); c=np.zeros(int(q*SR)); i=r.integers(0,len(c),160); c[i]=r.normal(0,1,160)*3; return env(hp(nz(q)*.5+c,2600)*np.linspace(.6,1.2,len(c)),.03,.02)
+    if n=='gallop':
+        if sc=='sat': return fades(mk(77,.27,2.35,1.12),.02,.35)
+        return nm(seq(*[(i*.134,step(1.35+.08*(i%2),.6)*(1 if i%2 else .85)) for i in range(int(min(2.2,L)/.134))]))
+    if n=='gasp': return mk((965,968)[k%2],0,.9,1.08,fo=.2)
+    if n=='giggle': return vox('teehee',1.04)
+    if n=='goat': r=(1.22,1.34)[k%2]; y=mk(1741,.19,.63,r); return y if k==0 else seq((0,y*.9),(.46,mk(1741,.19,.63,1.27)))
+    if n=='gull': return gull(k,2)
+    if n=='gulls': q=min(L,7.); return seq((.0,gull(3,3)*.8),(1.9,gull(4,2)*.45),(3.3,gull(5,4)*.6)) if q>4.5 else gull(3,3)
+    if n=='gulp': t=tt(.26); return nm(seq((0,env(np.sin(2*np.pi*np.cumsum(330*2**(-1.5*np.sin(np.pi*t/.26)))/SR),.01,.05)),(.03,lp(mk(150,1.36,1.60),1500)*.8)))
+    if n=='gurgle': return nm(seq((0,bub(5,8)),(.2,lp(mk(161,.25,1.35),1400)*.35)))
+    if n=='hatdown': return nm(seq((0,lp(cloth(.22,12),2600)*.6),(.10,thud(130,.14)*.6)))
+    if n=='hop': return env(sw((420,470,520,440,490)[k%5],(780,860,940,800,900)[k%5],.10,.8)*ex(.10,8),.006,.03)
+    if n=='hornlow': q=1.05; t=tt(q); s=saw(np.full(len(t),92.5)*(1-.02*np.exp(-t*9)),14,1.)+saw(np.full(len(t),138.6),10,1.)*.7; return env(lp(s,900),.07,.28)
+    if n=='kiss': return nm(seq((0,env(sw(700,2600,.075,1.3)*.7+bp(nz(.075),1200,5200)*.6,.03,.008)),(.075,pop(900)*.8),(.085,bp(nz(.05),1500,6000)*ex(.05,90)*.5)))
+    if n=='kite': q=1.6; t=tt(q); return env(bp(nz(q),500,3200)*(.6+.4*np.abs(np.sin(2*np.pi*(9+3*np.sin(t*2))*t)))*np.sin(np.pi*t/q)**.7,.1,.4)
+    if n=='knock': return seq(*[(i*.105,wood((640,560)[i%2],.09,55)*(1-.05*i)) for i in range(9)])
+    if n=='knuckles': return seq(*[(a,env(bp(nz(.03),900+300*i,4200+500*i)*ex(.03,170),.0004,.008)*g+wood(420+60*i,.03,90)*g*.6) for i,(a,g) in enumerate(((0,1),(.09,.8),(.16,.9),(.31,.7),(.36,1.)))])
+    if n=='lampon': return nm(seq((0,mk(1891,0,.4,1.0)),(.03,bell((1175,1397,1047)[k%3],1.2,5)*.20)))
+    if n=='lampoff': return nm(seq((0,mk(1891,0,.4,.86)),(.02,env(sw(900,300,.35)*.12,.01,.2))))
+    if n=='meow': return mk(93,.06,.80,1.05,fo=.15)
+    if n=='nightair': return night(L,k)
+    if n=='oof': return vox('oof',.95)
+    if n=='opera': return soprano([(0,77),(.42,81),(.80,84)],1.75) if sc=='sat' else soprano([(0,82),(.28,86)],.95)
+    if n=='ouch': return vox('ow_s',1.02) if sc=='thu' else vox('ow_m',1.04)
+    if n=='pageflip': return mk(1105,.2,.75,(1.05,1.18)[k%2])
+    if n=='paper': return (lambda:mk(1104,.08,.4,1.05+.05*(k%4)),lambda:mk(2380,0,.45,1.0+.06*(k%3)),lambda:mk(1105,.2,.7,1.15),lambda:mk(1530,.1,.75,1.2))[(k*3+(1 if sc=='fine' else 0))%4]()
+    if n=='paperrip': q=(.42,.36,.40,.34,.44,.5)[k%6]; return nm(env(bp(nz(q),1100,7800)*(np.abs(lp(nz(q),70))*12+.3)*np.linspace(.6,1.2,int(q*SR)),.008,.05)+0)
+    if n=='pigeon':
+        def coo(p,q): t=tt(q); return env(np.sin(2*np.pi*np.cumsum(p*(1+.10*np.sin(np.pi*t/q)))/SR)*(1+.55*np.sin(2*np.pi*17*t))+.05*bp(nz(q),400,1500),.05,.10)
+        return nm(seq((0,coo(430,.24)),(.28,coo(505,.62)),(.98,coo(430,.40)*.8)))
+    if n=='pluck': return (env(sw(900,260,.10,.5)*ex(.10,18),.001,.02)+.4*wood(1500,.1,70)[:int(.10*SR)]) if sc=='open' else wood((523,587,659,698,784,880)[k%6]*1.5,.1,50)*.8
+    if n=='pop': return pop((420,520,460,600,480,560)[k%6])
+    if n=='potlids': return nm(seq((0,bell(740,1.1,5,((1,1),(1.52,.8),(2.36,.7),(3.4,.5),(4.7,.4)))*.6),(0,mk(2835,.05,.35,.9)*.7),(.16,bell(830,.8,7,((1,1),(1.52,.8),(2.36,.7),(3.4,.5)))*.35)))
+    if n=='punch': return nm(seq((0,mk(2920,.02,.28,(1.,1.08,.94,1.13)[k%4])),(0,thud((118,104,126,98)[k%4],.18)*.8),(0,mk(754,.02,.12,.8)*.5)))
+    if n=='puff': return puff(.42,300,2600)
+    if n=='cloth': return cloth((.55,.42)[k%2],9)
+    if n=='purr':
+        q=min(L,2.6) if sc!='soup' else min(L,1.9); f=23 if sc!='soup' else 26; t=tt(q); y=rumble(q,f,.9)*(.65+.35*np.sin(2*np.pi*.75*t-1)); return fades(nm(y if sc!='soup' else bp(y,120,1400)),.18,.4)
+    if n=='rain': return fades(loopbed(2474,1.,21.,min(L,10),.8)*.7+hp(nz(min(L,10)),3500)[:int(min(L,10)*SR)]*.05,.6,1.3)
+    if n=='rainwin': q=2.9; return fades(loopbed(1248,3.,9.,q,.5),.10,.10)
+    if n=='ripple': return tree(1.5,k%2==0,26,31+k,900,5200)*.7
+    if n=='roar': return roar(13 if k==0 else 6,(.82,.78)[k%2],1.35)
+    if n=='rung': return nm(seq((0,wood(230*2**(k/12.*2),.16,26)),(0,mk(837,.09,.3,1.0+.07*k)*.7),(.02,mk(1018,.02,.2,1.5+.06*k)*.10)))
+    if n=='scratch': return nm(seq(*[(i*.2679*2+.04,env(bp(nz(.30),900,5200)*np.abs(np.sin(2*np.pi*9*tt(.30))),.01,.05)*.9) for i in range(6)]))
+    if n=='sea': return surf(L,11+k)*(1. if sc!='run' else .8)
+    if n=='skid': q=.55; t=tt(q); f=(1350-500*t/q)*(1+.05*np.sin(2*np.pi*38*t)); return nm(seq((0,env(saw(f,8,.8)*(1-.5*t/q)*.6+bp(nz(q),1500,5000)*.35,.02,.18)),(.42,step(.9)*.8)))
+    if n=='slide': return nm(seq((0,mk(1908,.5,1.42,1.6,fi=.05,fo=.08)),(0,env(bp(nz(.5),700,2600)*.10,.05,.1))))
+    if n=='slideup': return whistle(480,1500,.42,.0,1.1)
+    if n=='slidewhistleup': return whistle(420,2100,.95,.01,1.25)
+    if n=='slidewhistledown': return whistle(1900,330,.62,.01,.8)
+    if n=='whistleup': return whistle(*{'open':(520,1750,.34),'cheat':(420,1900,.85),'flight':((430,1900,1.30),(600,1900,.36),(500,2300,1.32))[k%3]}.get(sc,(520,1700,.4)),.008,1.15) if sc!='flight' else whistle(*((430,1900,1.30),(600,1900,.36),(500,2300,1.32))[(k-2)%3],.008,1.15)
+    if n=='whistledown': return whistle(*{'title':(1500,520,.55),'top':(2200,300,1.15),'flight':((1900,480,.85),(1750,420,.45),(2300,300,.9))[(k-2)%3]}.get(sc,(1700,420,.6)),.008,.85)
+    if n=='slurp': return nm(seq((0,mk(153,1.62,2.35,1.05)),(0,env(sw(300,900,.55,1.4)*.10,.05,.05))))
+    if n=='snapstop': return nm(seq((0,mk(2856,.03,.5,1.25)),(0,snap()*.8),(.03,thud(120,.15)*.4)))
+    if n=='spin': q=.95 if k==0 else .6; t=tt(q); return env(bp(nz(q),500,3600)*(.35+.65*np.abs(np.sin(np.pi*np.cumsum(9+5*t/q)/SR*2)))*np.sin(np.pi*t/q)**.6,.04,.15)
+    if n=='spinpaper': q=2.6; t=tt(q); return env(bp(nz(q),350,2800)*(.25+.75*np.sin(np.pi*np.cumsum(3.2+5*(t/q)**1.5)/SR)**2)*(.35+.65*t/q),.08,.03)
+    if n=='splash': return splash(.75,.4)
+    if n=='splashbig': return splash(1.7,1.4)
+    if n=='splat': return nm(seq((0,mk(3167,.0,.5,1.15,fo=.1)),(0,lp(nz(.12),1500)*ex(.12,38)*.9),(.02,mk(754,.02,.3,1.2)*.35)))
+    if n=='spoon': return mk(2835,(.12,.62)[k%2],(.50,1.0)[k%2],1.1)
+    if n=='spout': q=1.0; t=tt(q); return env(hp(nz(q),900)*np.minimum(1,t/.10)*np.exp(-np.clip(t-.35,0,None)*4)+.4*bp(nz(q),200,900)*np.exp(-t*5),.02,.25)
+    if n=='squeak': return sq(k,1.0+.06*(k%2))
+    if n=='stampdown': return nm(seq((0,mk(2182,.03,.4,.72)),(0,thud(66,.45)),(.0,mk(1382,0,.3,.8)*.4)))
+    if n=='step': return step(((.86,.78),(.95,.87),(.8,.74))[len(sc)%3][k%2],.8)
+    if n=='stomp': return nm(seq((0,step(.62)),(0,thud(66,.4)),(.05,mk(1014,.02,.35,1.25)*.55)))
+    if n=='strain': q=1.5; t=tt(q); return env(saw((105+16*np.sin(2*np.pi*.6*t)+30*t/q)*(1+.012*np.sin(2*np.pi*11*t)),14,1.2)*.35+.8*nm(mk(337,.05,1.5,.7)[:int(q*SR)] if len(mk(337,.05,1.5,.7))>=int(q*SR) else np.pad(mk(337,.05,1.5,.7),(0,int(q*SR)))[:int(q*SR)]),.15,.4)
+    if n=='stretch': q=1.05; t=tt(q); f=170*2**(2.1*(t/q)**1.3)*(1+.035*np.sin(2*np.pi*(14+10*t/q)*t)); return env(saw(f,12,1.05)*(.6+.4*np.abs(np.sin(2*np.pi*21*t)))*(.4+.6*t/q)+.08*bp(nz(q),700,3000),.06,.04)
+    if n=='swingrope': return nm(seq((0,mk(1461,.03,.6,.85,fo=.25)),(.05,mk(337,.1,.7,1.3)*.35)))
+    if n=='swish': return mk(1461,.03,.6,(1.25,1.4,1.1)[k%3],fo=.2)
+    if n=='swishsoft': return lp(mk(1461,.03,.6,1.05,fo=.2),3000)
+    if n=='tinyswish': return mk(1461,.03,.5,1.75,fo=.15)
+    if n=='tap': return nm(seq((0,mk(837,.1,.24,1.5+.12*(k%2))),(0,wood(760+80*(k%2),.07,70)*.4)))
+    if n=='thump': return nm(seq((0,thud(72,.24)),(0,mk(837,.09,.25,.75)*.4)))
+    if n=='thunk': return nm(seq((0,thud(96,.3)),(0,bell(196,.6,9,((1,1),(2.1,.6),(3.3,.3)))*.7),(.02,mk(2856,.03,.4,.8)*.6)))
+    if n=='ticktock': return mk(1059,.09 if k%2==0 else .58,.21 if k%2==0 else .70,(.98,.90)[k%2])
+    if n=='trambell': return seq((0,bell(1245,.8,5)),(.17,bell(1245,.9,4.4)))
+    if n=='trampass': q=1.5; t=tt(q); g=np.exp(-((t-.45)/.42)**2); return nm(env((lp(nz(q),340)*1.5+bp(nz(q),500,2600)*.30*(1+.6*np.sin(2*np.pi*46*t)))*g,.05,.3)+seq(*[(.18*i+.05,wood(210,.08,60)*.45*np.exp(-((.18*i-.4)/.4)**2)) for i in range(7)],(q,np.zeros(4)))[:len(t)])
+    if n=='tramin': q=1.25; t=tt(q); return nm(seq((0,env(lp(nz(q),330)*1.4*(1-.8*t/q)+saw((2050-250*t/q)*(1+.004*np.sin(2*np.pi*27*t)),4,1.)*.10*np.sin(np.pi*np.clip(t/q,0,1))**1.5,.12,.15)),(1.08,thud(80,.2)*.5),(1.2,bell(1245,.7,6)*.35)))
+    if n=='twinkle': return tree((.7,.85,.6)[k%3],1,(12,15,10)[k%3],7+k,3000,9000)*.8
+    if n=='umbrella': return nm(seq((0,cloth(.16,30)*.8),(.05,puff(.22,150,1400)*.9),(.10,thud(110,.2)*.6),(.10,snap()*.5)))
+    if n=='whack': return nm(seq((0,mk(2920,.02,.28,.85)),(0,thud(78,.4)),(0,wood(330,.25,18)*.8)))
+    if n=='whip': return crack()
+    if n=='whooshsoft': return lp(mk(1489,.38,1.25,.95,fi=.08,fo=.35),2600)
+    if n=='windup': q=min(1.35,L); t=tt(q); return env(bp(nz(q),300,2600)*(.2+.8*np.sin(np.pi*np.cumsum(2.4+7*(t/q)**1.6)/SR)**2)*(.3+.7*t/q)+.10*np.sin(2*np.pi*np.cumsum(180*2**(1.4*t/q))/SR)*(t/q),.05,.03)
+    if n=='zip': return nm(seq((0,env(sw(480,3400,.20,1.2)*.5+bp(nz(.20),900,6500)*np.linspace(.3,1,int(.20*SR))*.8,.01,.03)),(.19,puff(.16,700,3000)*.4)))
+    return base.make(n,k,x,d,sc)
+IDS=[6,13,77,93,150,153,161,176,195,196,337,368,444,477,506,518,610,736,754,756,837,965,968,1009,1014,1016,1018,1059,1104,1105,1248,1317,1330,1343,1345,1382,1440,1461,1489,1530,1741,1789,1891,1908,1975,2182,2183,2380,2467,2474,2579,2582,2593,2658,2834,2835,2856,2920,2933,3141,3158,3167,3179,3194]
+if __name__=='__main__':   # python3 sfx.py : make every sound in the cue list once, say how long and how loud
+    import json; T=json.load(open('src/timeline.json')); sc=lambda t:[s for s in T['scenes'] if s['t0']<=t+1e-6][-1]['name']; seen={}
+    for n,t,v,p,q in json.load(open('audio/cues.json')):
+        if (n,sc(t)) in seen or n in SILENT: continue
+        try: x=make(n,0,q,3.,sc(t)); seen[(n,sc(t))]=(round(len(x)/SR,2),round(float(np.abs(x).max()),2)) if x is not None else 'MISSING'
+        except Exception as ex_: seen[(n,sc(t))]='ERROR '+repr(ex_)[:120]
+    bad={k:v for k,v in seen.items() if isinstance(v,str)}; print(len(seen),'made',bad); print({f'{k[0]}/{k[1]}':v for k,v in seen.items() if not isinstance(v,str)})

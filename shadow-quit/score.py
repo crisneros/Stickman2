@@ -10,6 +10,10 @@ INS.update(uke=(24,.24,-25,.24,.003),banjo=(105,.28,-26,.2,.003),honky=(3,-.12,-
 band.LEAD.update(flute=.055,clar=.05,slow=.18,horn=.085)
 T=json.load(open('src/timeline.json')); SC={s['name']:s for s in T['scenes']}; DUR=T['dur']; LN=T['lines']; CU=[]
 class Tune(Cue):
+    def ns(s,p,t,d,n,v=80):   # no kettledrum goes below C
+        if p=='timp': n=[nn(q)+(12 if nn(q)<36 else 0) for q in (n if isinstance(n,(list,tuple)) else [n])]
+        return super().ns(p,t,d,n,v)
+    def gliss(s,p,t0,t1,a,b,scale=(0,2,4,5,7,9,10),v=60,v1=None): return super().gliss(p,t0,t1,a,b,scale,v,v1)
     def arp(s,p,b,chords,pat='0 2 3 4 5 4 3 2',step=.5,base=41,v=60,leg=1.6,beats=None):   # chords may carry their own length: 'Gm7:2'
         P=pat.split()
         for c in chords.split():
@@ -147,7 +151,7 @@ ML(68.6,v=72,o=0); C.seq('bsn',71,'C4:.75 A3:.25 D4:.5 C4:.8',72); C.n('pizz',73
 # =================================================================== 4 the lady from the soup counter
 C=cue('mabel','mabel',lv=0,fo=.5); C.arp('harp',0,'F6 Dm7 Gm7:1','0 2 3 4 5 4 3 2',.5,41,56); C.arp('harp',8,'C7','0 2 3 4',.5,36,56); C.seq('violin',0,'C5:3 A4:1 D5:2 C5:2 | E5:1 G5:1.2',74); C.seq('clar',0,'A4:3 F4:1 A4:2 A4:2 | Bb4:1 C5:1.2',58); C.pad('slow',0,'F6 Dm7 C7:2.4',4,52,68,50)
 C.n('drum',10.55,.05,37,40); C.seq('mute',11.1,'C5:.55 A4:.3 D5:.5 C5:.5',78)
-C.seq('oboe',14,'A4:1.5 F4:.5 G4:1 E4 | F4:2.5',66); C.pad('slow',14,'Dm7:2 Gm7:2 C7:2',2,52,67,52); C.n('glock',18.6,.5,'C6',48)
+C.seq('oboe',14,'A4:1.5 F4:.5 G4:1 E4 | F4:2.5',66); C.pad('slow',14,'Dm7:2 C7:2 F6:2.4',2,52,67,52); C.n('glock',18.6,.5,'C6',48)
 for i,n in enumerate('F3 E3 D3 C3 Bb2 A2 G2 C3'.split()): C.n('pizz',21+i,.4,n,66); C.stab('cel',21.5+i,('F6','F6','Dm7','Dm7','Gm7','Gm7','C7','C7')[i],.4,64,79,46,3)
 C.n('bass',29,.8,'F2',64); C.n('vib',29,1.4,['A3','C4','D4','F4'],54)
 # =================================================================== 5 perfectly fine: the tune with nobody answering
@@ -180,7 +184,7 @@ C.seq('mute',50,'C5:.75 A4:.4 D5:.6 C5:.75',62); C.n('pizz',52.8,.3,['D2','A2','
 # =================================================================== 8 the office at the bottom of Lamp Street
 C=cue('office','office',lv=-.5,swing=.56,fo=.5,room='hall')
 for i in range(8): C.n('pizz',i,.3,('D2','A2','F2','A2','Bb1','F2','A1','E2')[i],62)
-C.pad('vib',0,'Dm7 Bbmaj7 Gm7 C7:4',4,57,74,46); C.seq('clar',2,'A3:1.5 F3:.5 Bb3:1 A3 | F3:2.5 -:1.5 | D4:1.5 Bb3:.5 A3:1 G3 | E3:2',60); C.arp('harp',8,'Gm7 C7','0 2 3 4 5 4 3 2',.5,43,44)
+C.pad('vib',0,'Dm7 Bbmaj7 Gm7 C7:4',4,57,74,46); C.seq('clar',2,'A3:1.5 F3:.5 Bb3:1 A3 | F3:2.5 -:1.5 | D4:1.5 Bb3:.5 C4:1 G3 | E3:2',60); C.arp('harp',8,'Gm7 C7','0 2 3 4 5 4 3 2',.5,43,44)
 C.gliss('harp',C.t(16.1),C.t(16.5),'F4','F6',v=50,v1=70); C.n('cel',16.4,2,['A5','C6','F6'],58); C.n('str',16.4,1.9,['F3','C4','A4'],54)
 C.seq('cel',18.3,CLERK,56); C.n('pizz',20.2,.2,'C3',56); C.seq('xyl.h',22.6,' '.join(['C6:.25. A5.']*6),46); C.seq('pizz',22.6,'F3:.5. C3. F3. C3. F3. C3.',54)
 for w in (LN['f5']['words'],LN['f6']['words']):
@@ -193,7 +197,7 @@ C.seq('tuba.h',57.4,'F2:.5. C2. F2. C2. | C2. G2. F2.',50); C.gliss('cel',C.t(66
 # =================================================================== 9 the circus
 C=cue('circus','circus',lv=1.5,swing=.5,fo=.35); roll(C,0,0.95,40,84); C.n('drum',0,1.2,49,88); march(C,0,(0,1,2,3,4),88); C.n('tuba',20,.4,'Bb1',86); C.stab('brass',20,'Bb',.25,58,74,92,3); C.stab('brass',21,'F7',.2,58,74,90,3); C.n('drum',21.7,.3,36,92); C.n('timp',21.7,.5,'Bb1',92)
 march(C,28,(0,1),60,0,0,'calli+clar.h'); C.stab('brass',36,'Bb',.3,58,74,60,3)
-C.n('timp',37.2,5.6,'F2',50); roll(C,37.2,43.6,14,52); C.pad('trem',37.2,'Bb:3 Cdim:3.3',3,58,74,56); C.seq('horn',38,'F3:1 Bb3 D4 F4:2.4',62)
+C.n('timp',37.2,5.6,'F2',50); roll(C,37.2,43.6,14,52); C.pad('trem',37.2,'Bb:3 Cdim:3.3',3,58,74,56); C.seq('horn',38,'F3:1 Bb3 D4 Gb4:2.4',62)
 for i,n in enumerate('Bb3 C4 D4 Eb4 F4 G4 A4 Bb4'.split()): C.n('pizz',44+i,.3,n,72+2*i); C.n('xyl',44+i,.1,nn(n)+12,64+2*i); C.n('bsn',44+i,.4,nn(n)-12,66); C.n('drum',44+i,.05,76,46)
 C.n('trem',52.6,9,['Bb5','F5'],50); C.seq('flute',52.6,'Bb5:.5 B5 Bb5 A5 Bb5 B5 Bb5 A5 Bb5 B5 Bb5 A5 Bb5 B5 Bb5 A5',46); C.n('timp',53,8.4,'Bb1',40); C.seq('xyl.h',58,' '.join(['Bb5:.25. A5.']*6),50)
 # =================================================================== 10 sixty feet up
@@ -251,16 +255,16 @@ for i in range(5): C.n('xyl',24+i,.1,'A5' if i%2==0 else 'E5',58-4*i); C.n('pizz
 C.n('contra',26.6,3,'A1',44); C.n('trem',26.6,3,['E3','Bb3'],36)
 # =================================================================== 16 rain
 C=cue('sat','sat',lv=0,swing=.62,fo=.4); C.n('cel',.1,1.2,['D5','F5'],36); C.n('vib',2.9,2.4,['D4','F4','A4','C5'],44); C.n('bass',2.9,2,'D2',58); C.n('vib',5,1.6,['G3','Bb3','D4','F4'],42); C.n('bass',5,1.4,'G2',56)
-BL='Dm7:4 Gm7:4 A7:3'; chop(C,7.6,BL,'jg',38); C.pad('pno',7.6,BL,4,53,67,46); brushes(C,7.6,11,34); [C.n('ub',7.6+i,.9,n,68) for i,n in enumerate('D2 F2 A2 C3 Bb2 G2 D2 G2 A2 E2 A1'.split())]
-C.seq('mute',7.6,'A4:1.5 F4:.5 Bb4:1 A4:2 | - D4:.5 F4 | D5:1.5 Bb4:.5 A4:1 G4:1.8 | - E4:.33 G4 Bb4 | A4:1.5',70)
+BL='Dm7:2 Gm7:1 Dm7:1 Gm7:4 A7:3'; chop(C,7.6,BL,'jg',38); C.pad('pno',7.6,BL,4,53,67,46); brushes(C,7.6,11,34); [C.n('ub',7.6+i,.9,n,68) for i,n in enumerate('D2 F2 G2 A2 Bb2 G2 D2 G2 A2 E2 A1'.split())]
+C.seq('mute',7.6,'A4:1.5 F4:.5 Bb4:1 A4:1 | D5:1.5 Bb4:.5 A4:1 G4:1 | E4:.33 G4:.33 Bb4:.34 A4:1.7',70)
 C.pad('str',18.62,'Gm:1.3 D7:1.2',1.3,55,74,72); C.gliss('harp',C.t(18.6),C.t(19.0),'G3','G5',(7,9,10,0,2,3,5),52,70)
 C.seq('tpt.h',21.35,'C5:.25. F5. A5. A5:.17. A5. A5. F5:.25. A5. C6:.3.',70); [C.n('drum',21.35+q,.05,38,50) for q in (0,.33,.5,.83,1,1.33,1.5)]; C.n('pizz',21.35,.2,'F2',70); C.n('pizz',22.35,.2,'F2',70)
 C.n('violin',23.4,4.2,'A5',44); C.n('trem',23.4,4.2,['D3','Bb3'],40); C.seq('flute',24.2,'D5:1 C5:.5 Bb4:1.6',50); C.n('contra',23.4,4.2,'G1',50)
 # =================================================================== 17 an empty stool
 C=cue('stool','stool',lv=0,swing=.62,fo=.4); [C.n('ub',i,.9,n,62) for i,n in enumerate('D2 A1 D2 F2 G2'.split())]; C.pad('pno',0,'Dm7:4 Gm7:1.4',4,53,67,42); C.seq('mute',.4,'F4:1.5 D4:.5 A4:1 F4 | D4:1',52)
-C.pad('slow',5.5,'F6:4 Dm7:3',4,53,69,52); C.seq('oboe',5.5,'A4:1.5 F4:.5 G4:1 E4 | F4:2.6',60); C.seq('bass',5.5,'F2:2 C2 D2:2.6',56)
+C.pad('slow',5.5,'F6:2 C7:2 Dm7:3',4,53,69,52); C.seq('oboe',5.5,'A4:1.5 F4:.5 G4:1 E4 | F4:2.6',60); C.seq('bass',5.5,'F2:2 C2 D2:2.6',56)
 C.arp('cel',12.6,'Gm7:3.4 C7:3.4','0 2 3 4 3 2',.5,58,44); C.pad('slow',12.6,'Gm7:3.4 C7:3.4',4,53,69,48); C.seq('clar',13.8,'D4:.5 F4:1.6 -:.6 E4:.5 G4 Bb4:1.8',48)
-C.gliss('harp',C.t(19.6),C.t(22.5),'C3','C6',v=44,v1=66); C.gliss('cel',C.t(21.4),C.t(23.6),'C5','C7',(0,2,4,6,8,10),46,38); C.n('slow',19.6,5.4,['Bb3','D4','E4','G#4'],50); C.gliss('vib',C.t(22.4),C.t(25),'G#5','E4',(0,2,4,6,8,10),42,30)
+C.gliss('harp',C.t(19.6),C.t(22.5),'C3','C6',(0,2,4,6,8,10),44,66); C.gliss('cel',C.t(21.4),C.t(23.6),'C5','C7',(0,2,4,6,8,10),46,38); C.n('slow',19.6,5.4,['Bb3','D4','E4','G#4'],50); C.gliss('vib',C.t(22.4),C.t(25),'G#5','E4',(0,2,4,6,8,10),42,30)
 # =================================================================== 18 six years old: the tune, whole, for the first time
 C=cue('six','six',lv=0,swing=.56,fo=.6); C.pad('slow',0,'F6:4 Bb6:2 C7:2',4,53,69,44); C.seq('cel',.5,'C6:1 A5:.5 F5 G5:1 A5 | F5:.5 D5 G5:1 E5:1',40); C.n('bass',0,3,'F2',46); C.n('bass',4,1.8,'Bb2',46); C.n('bass',6,1.8,'C2',46)
 C.n('glock',7.95,1.4,'C6',46); C.arp('harp.h',8,'F6 F6 Dm7 Dm7 Gm7 Gm7:2 C7:2 F6','0 2 3 4 3 4 3 2',.5,41,46); C.pad('slow',8,'F6 F6 Dm7 Dm7 Gm7 Gm7:2 C7:2 F6:3',4,53,67,42)
@@ -270,17 +274,17 @@ C.seq('clar',24,'Bb3:1.5 G3:.5 D4:1 Bb3:1',66); C.seq('mbox',28,'Bb4:1.5 G4:.5 D
 C=cue('soup','soup',lv=1,swing=.6,fo=.35); C.gliss('xyl',C.t(2.9,0),C.t(4.4,0),'F4','F6',(0,2,4,6,8,10),60,90); C.n('trem',0,2.8,['A3','C4','F4'],50); roll(C,2.9,4.4,30,80); hit(C,4.5,'C7',98,.2); two(C,5,'F6:4',v=78,cp='banjo+honky.c',dr=1.2); C.seq('clar',5,'C6:.25. A5. C6. A5. F5:.5. A5. C6:.25. A5. C6. A5. F5:.5.',80); C.seq('xyl',5,'C6:.25. A5. C6. A5. F5:.5. A5. C6:.25. A5. C6. A5. F5:.5.',72)
 C.seq('mute',10.4,'A4:.9 Ab4:.9 G4:2.2',62); C.n('pizz',14.5,.3,['C2','G2'],56); C.pad('slow',16,'F6:4 C7:2 F6:3',4,53,69,52); C.seq('clar',16,'A4:1.5 C5:.5 D5:1 C5 | Bb4:1 G4 A4:2',62); C.n('bass',16,3,'F2',56); C.n('bass',20,1.8,'C2',54); C.n('bass',22,2,'F2',54); C.n('glock',22,1,'C6',40)
 # =================================================================== 20 the wall
-C=cue('wall','wall',lv=0,swing=.56,fo=.7,hall=1.2); C.n('contra',.4,5.6,'D2',46); C.pad('slow',.4,'Dm7:6',6,53,67,42); C.seq('violin',2,'A4:1.5 F4:.5 Bb4:1 A4:1.4',48)
-C.pad('slow',6.5,'Bb6:3 F6/A:3',3,53,67,46); C.n('contra',6.5,5.6,'Bb1',44); C.seq('oboe',10.4,'D4:.5 F4:1.5',44); C.n('vib',12.7,1.6,['D4','A4'],40); C.n('pizz',15,.2,'F2',50); C.n('pizz',16.6,.2,'C2',46); C.n('vib',17,1.4,['Bb3','F4'],38)
+C=cue('wall','wall',lv=0,swing=.56,fo=.7,hall=1.2); C.n('contra',.4,5.6,'D2',46); C.pad('slow',.4,'Dm7:3.6 Gm6:1 Dm7:1.5',6,53,67,42); C.seq('violin',2,'A4:1.5 F4:.5 Bb4:1 A4:1.4',48)
+C.pad('slow',6.5,'Bb6:3 F6/A:3',3,53,67,46); C.seq('contra',6.5,'Bb1:3 A1:2.6',44); C.seq('oboe',10.4,'D4:.5 F4:1.5',44); C.n('vib',12.7,1.6,['D4','A4'],40); C.n('pizz',15,.2,'F2',50); C.n('pizz',16.6,.2,'C2',46); C.n('vib',17,1.4,['Bb3','F4'],38)
 C.seq('bsn',19,'F2:1. C2. F2. C2. | F2.',54); C.stab('pizz.c',20,'F6',.2,53,66,48,3); C.stab('pizz.c',22,'F6',.2,53,66,48,3); C.seq('mute.h',21.9,'F4:.17. F4. F4. Bb4:.5',50); C.n('pizz',24.95,.3,['F2','C4'],56); C.n('cel',26.3,.7,['A5','C6'],36); C.seq('bsn',27.1,'D2:.8. A2. D2.',50)
 C.pad('slow',30,'Gm7:2.6 C7:2.6',2.6,53,67,48); C.seq('cello',30.4,'D3:1.4 C3:.6 | Bb2:2.2',56); C.n('vib',32.7,2,['E4','G4','Bb4'],36); C.seq('mute',36.25,'C5:.12. C5. F5:.35.',62); C.n('banjo',36.5,.3,['A3','C4','F4'],52); C.seq('cel',37,'A5:.5 F5 C5:1',34)
 C.n('slow',39.2,2.8,['D3','A3','F4'],48); C.n('contra',39.2,2.8,'D2',44); C.n('vib',41.4,1.2,'A4',34)
-C.arp('harp.h',42.5,'F6:4 Bb6:3','0 2 3 4 3 2',.5,41,38); C.pad('slow',42.5,'F6:4 Bb6:3 C7:3.6',4,53,67,46); C.seq('mbox',42.8,'C5:.75 A4:.25 D5:.5 C5:1.6 | F5:.75 D5:.25 C5:.5 A4:1.2',62); C.seq('clar',46,'F4:.75 D4:.25 C4:.5 A3:1.2',52); C.seq('violin',49.4,'G4:.5 Bb4 D5:1 C5:1.6',62); C.n('bass',49.2,3,'C2',50)
-C.n('slow',53,4.4,['F3','Bb3','D4'],46); C.seq('cello',53,'Bb2:2.2 A2:2.2',52); C.n('slow',57.6,8,['E3','A3','D4'],44); C.n('contra',57.6,8,'A1',46); C.seq('mbox',58.7,'C5:.55 A4:.3 D5:.5',40)
+C.arp('harp.h',42.5,'F6:3 Dm7:3.5','0 2 3 4 3 2',.5,41,38); C.pad('slow',42.5,'F6:2.9 Dm7:3.8 C7:3.7',4,53,67,46); C.seq('mbox',42.8,'C5:.75 A4:.25 D5:.5 C5:1.6 | F5:.75 D5:.25 C5:.5 A4:1.2',62); C.seq('clar',46,'F4:.75 D4:.25 C4:.5 A3:1.2',52); C.seq('violin',49.4,'G4:.5 Bb4 D5:1 C5:1.6',62); C.n('bass',49.2,3,'C2',50)
+C.n('slow',53,2.2,['F3','Bb3','D4'],46); C.n('slow',55.2,2.4,['G3','A3','C#4'],46); C.seq('cello',53,'Bb2:2.2 A2:2.2',52); C.n('slow',57.6,6.4,['E3','A3','D4'],44); C.n('slow',64,1.8,['E3','A3','C#4'],44); C.n('contra',57.6,8,'A1',46); C.seq('mbox',58.7,'C5:.55 A4:.3 D5:.5',40)
 C.seq('cello',61.3,'C4:1.1 A3:.6 D4:1 C#4:2',66)
 # =================================================================== 21 about a minute of sun
-C=cue('sunset','sunset',lv=1,swing=.56,fo=.6,hall=1.2); C.pad('str',0,'Bb6:3.4 F6/A:3.1 Gm7:3.8 C7sus4:3 C7:3',3.4,53,70,50); C.seq('contra',0,'Bb1:3.4 A1:3.1 G1:3.8 C2:6',52); C.arp('harp.h',0,'Bb6:3.5 F6/A:3 Gm7:3.8 C7sus4:3','0 2 3 4 3 2',.5,43,40); C.seq('cello',1,'D4:1.6 C4:.5 F4:2.6 | -:1 A3:1 C4:1 | Bb3:2 D4:1.4',52); C.seq('clar',10.6,'D4:.75 F4:.25 E4:1 G4 | F4:1 E4:1.8',50)
-C.n('violin',16.4,6.4,'A5',42); C.n('trem',16.4,6,['D4','G#4'],34); C.n('contra',16.4,6,'D2',46); C.seq('cel',17,'A5:1 F5:.6 D5:1.4',34); C.seq('cello',22.6,'A2:1.5 F2:.5 Bb2:1 A2:2.4',58); C.n('slow',24.5,3,['F3','A3','D4'],46)
+C=cue('sunset','sunset',lv=1,swing=.56,fo=.6,hall=1.2); C.pad('str',0,'Bb6:3.4 F6/A:3.1 Gm7:3.8 C7sus4:3 C7:3',3.4,53,70,50); C.seq('contra',0,'Bb1:3.4 A1:3.1 G1:3.8 C2:6',52); C.arp('harp.h',0,'Bb6:3.5 F6/A:3 Gm7:3.8 C7sus4:3','0 2 3 4 3 2',.5,43,40); C.seq('cello',1,'D4:1.6 C4:.5 F4:2.6 | -:1 G3:1 Bb3:1 | D4:1.6',52); C.seq('clar',10.6,'C4:.75 D4:.25 F4:1 G4 | E4:1 C4:1.6',50)
+C.n('violin',16.4,6.4,'A5',42); C.n('trem',16.4,6,['D4','G#4'],34); C.n('contra',16.4,6,'D2',46); C.seq('cel',17,'A5:1 F5:.6 D5:1.4',34); C.seq('cello',22.6,'A2:1.5 F2:.5 Bb2:1 A2:2.4',58); C.n('slow',24.6,1,['F3','Bb3','D4'],46); C.n('slow',25.6,2.2,['F3','A3','D4'],46)
 for i in range(10): C.n('pizz',28+.5*i,.2,('F2','C3')[i%2],54+4*i); C.n('drum',28+.5*i,.05,42,24+3*i)
 C.pad('trem',28,'Bb6:2 C7:3',2,55,72,56); C.swell('trem',(C.t(28),58),(C.t(33),127)); C.n('timp',31.6,1.4,'C2',62); C.swell('timp',(C.t(31.6),50),(C.t(33),120)); C.gliss('harp',C.t(32.2),C.t(33),'C4','F6',v=60,v1=90); C.gliss('str',C.t(32.4),C.t(33),'C4','C5',v=60,v1=90)
 W=['C5:1.5 A4:.5 D5:1','F5:1.5 D5:.5 C5:1']; C.seq('str',33,W[0],100); C.seq('horn.h',33,W[0],84,-12); C.seq('mbox',33,W[0],96); C.seq('glock.h',33,W[0],56,12); C.pad('strlo',33,'F6:3 Dm7:3',3,48,64,76); C.n('contra',33,2.9,'F1',84); C.n('contra',36,2.9,'D2',80); C.n('bass',33,2.8,'F2',80); C.n('bass',36,2.8,'D2',78); C.n('orch',33,3,57,50); C.n('timp',33,1.4,'F2',80); C.arp('harp',33,'F6:3 Dm7:3','0 2 3 4 5 4',.5,41,64)
@@ -309,19 +313,19 @@ def chorus(C,b0,bars,v=84,fill=1,shout=0,lite=0):   # sixteen bars of the tune f
             if not lite: [C.stab('brass.c',b+q,c.split()[0].split(':')[0],.25,60,74,v*.7,3) for q in (1,3)]
         if not lite: C.stab('honky.c',b+1.5,c.split()[0].split(':')[0],.3,60,76,v*.7,4); C.stab('honky.c',b+3.5,c.split()[-1].split(':')[0],.3,60,76,v*.66,4)
 C=cue('pier','run',bpm=184,lv=-1.5,fi=.6,fo=.3,fx='pier'); chorus(C,0,list(range(16)),84); walk(C,64,'Dm7 G7 Gm7 C7'); chop(C,64,'Dm7 G7 Gm7 C7',v=52); ride(C,64,14,50); block(C,'sax',64,'A4:1.5 F4:.5 D5:1 A4:1 | B4:1.5 G4:.5 D5:1 B4:1 | Bb4:1 D5 F5 D5 | E5:.5. E5. G5:1.','Dm7 G7 Gm7 C7',80,-12); C.end=80*60/184
-C=cue('run','run',12.5,bpm=184,swing=.62,lv=2,fo=.12); 
-for i in range(18): C.n('drum',i,.1,(45,43,41,43)[i%4],58+2.2*i); C.n('drum',i,.1,36,50+2*i); C.n('drum',i+.5,.06,38,30+2*i) if i>7 else 0
-walk(C,0,'F6 F7 Bb6 G7 C7:2',v=88)
-for k,(c,n) in enumerate(zip(('F6','F7','Bb6','G7'),(0,1,2,4))): C.seq('sax',4*k,'C5:.5. C5. A4:.5 C5:1.5> -:1',70+6*k,n-12); C.seq('clar',4*k,'C5:.5. C5. A4:.5 C5:1.5> -:1',62+6*k,n)
-C.seq('tpt',12,'D5:.5. D5. B4:.5 D5:1.5>',92); C.gliss('xyl',C.t(15,0),C.t(17.6,0),'F4','F6',v=60,v1=94); C.gliss('clar',C.t(15.5,0),C.t(17.6,0),'C5','C7',v=70,v1=94); hit(C,18,'C7',96,.22)
-C=cue('coat','coat',lv=-1,fo=.12,fi=.02); C.n('pizz',4.2,.2,'F2',64); C.n('cel',7.6,1.2,['A5','D6'],44); C.pad('slow',7.4,'Bb6:2 C7:1.6',2,57,72,50); C.n('timp',11.7,.4,'F2',56); C.n('pizz',14.9,.2,'C3',60)
+C=cue('run','run',12,bpm=184,swing=.62,lv=2,fo=.12)   # on top of the far band, bar for bar
+for i in range(1,20): C.n('drum',i,.1,(45,43,41,43)[i%4],56+2.1*i); C.n('drum',i,.1,36,50+2*i); C.n('drum',i+.5,.06,38,30+2*i) if i>7 else 0
+walk(C,0,'C7 F6 F6 F6 F7',v=88); chop(C,8,'F6 F6 F7',v=50)
+for b,t,o,v in ((4,'C5',-12,70),(8,'C5',-12,76),(12,'C5',0,82),(16,'Eb5',0,90)): r_=f"{t}:.5. {t}. {'A4' if t=='C5' else 'C5'}:.5 {t}:1.5> -:1"; C.seq('sax',b,r_,v,o-12); C.seq('clar',b,r_,v-8,o)
+C.gliss('xyl',C.t(17,0),C.t(19.7,0),'F4','F6',v=60,v1=94); C.gliss('clar',C.t(18,0),C.t(19.7,0),'C5','A6',v=70,v1=94); hit(C,20,'F7',96,.22)
+C=cue('coat','coat',lv=-1,fo=.12,fi=.02); C.n('pizz',4.2,.2,'F2',64); C.n('cel',7.6,1.2,['A5','D6'],44); C.n('timp',11.7,.4,'F2',56); C.n('pizz',14.9,.2,'C3',60)
 C.gliss('harp',C.t(15),C.t(16),'C4','C6',v=50,v1=80); C.gliss('clar',C.t(16,0),C.t(17.95,0),'F4','F6',v=70,v1=100); roll(C,16,18,40,98,38,1/8); C.gliss('tbn',C.t(17,0),C.t(17.95,0),'C3','C4',(0,2,4,5,7,9,10),70,96)
 # =================================================================== 25 the dance
 C=cue('dance','dance',lv=4,fo=.5); hit(C,0,'F6',92,.4); chorus(C,0,(0,1,2),80,lite=1); walk(C,12,'Dm7:2',v=80); ride(C,12,2,50); C.seq('brass',12,'F5:1.5 D5:.5',78)
 for b,ns in ((14.55,('F#2','C3','F3')),(20.45,('E2','Bb2','E3','G#3'))): C.n('tbn',b,.7,list(ns),104); C.n('tuba',b,.6,'F#1' if b<15 else 'E1',104); C.n('sax',b,.5,['B4','C5','F#5'],92); C.stab('honky',b,'Cdim',.5,48,64,92,5)
 walk(C,16,'Gm7',v=74); ride(C,16,4,46); C.seq('sax',16,'Bb4:1.5. G4:.5. D5:1. Bb4:1.',70,-12); C.n('drum',20.5,2,49,108); C.n('drum',20.5,1.4,57,96); C.n('drum',20.5,.3,36,110)
 C.seq('clar',22,'E5:.33 Eb5 D5 Db5:.6',52); C.n('drum',24,.05,37,40); C.n('drum',26,.05,37,40); C.n('drum',25,.1,44,70); C.n('drum',27,.1,44,74)
-C.n('drum',27.5,.05,38,60); two(C,28,'F6 Dm7 Gm7',v=60,bp='',cp='honky.c',dr=0); walk(C,28,'F6 Dm7 Gm7:3',v=78); ride(C,28,11,46); C.seq('clar',28,'- C5:.5. A4. D5:1. C5. | - F5:.5. D5. C5:1. A4. | - Bb4:.5. G4. D5:1.',62)
+C.n('drum',27.5,.05,38,60); two(C,28,'F6 Dm7 Gm7:2 C7:2',v=60,bp='',cp='honky.c',dr=0); walk(C,28,'F6 Dm7 Gm7:2 C7:2',v=78); ride(C,28,11,46); C.seq('clar',28,'- C5:.5. A4. D5:1. C5. | - F5:.5. D5. C5:1. A4. | - Bb4:.5. G4. D5:1.',62)
 roll(C,38,40,60,112,38,1/4); C.gliss('clar',C.t(38.4,0),C.t(39.9,0),'F4','F6',v=80,v1=104); C.gliss('tpt',C.t(39,0),C.t(39.95,0),'C5','A5',v=80,v1=100)
 B0=40; C.n('drum',40,1.5,49,112); C.n('drum',40,1.2,57,96); C.n('drum',40,.2,36,112); chorus(C,B0,(0,1,2,3,4,5,6),96,shout=1)
 b=B0+28; walk(C,b,'F6',v=92); ride(C,b,4,54); block(C,'brass',b,'C5:.45.','F6',104); block(C,'sax',b,'C5:.45.','F6',90,-12); C.seq('xyl',b+.5,'A5:.5. C6. F6. D6:1. C6.',84); [C.n('drum',b+q,.08,(38,45,38,43,41)[i],88+4*i) for i,q in enumerate((1.5,2,2.5,3,3.5))]; C.n('drum',b+4,1.2,49,104)
@@ -351,7 +355,7 @@ C.pad('slow',16.2,'F6:4',4,57,72,56); C.seq('clar',19.7,'C5:.33 A4:.17 D5:.5 C5:
 steel(C,21.1,((0,'A4',.7),(.7,'C5',.5),(1.2,'D5',.5),(1.7,'C5',2.)),.10); ukes(C,21,'F6:4',58); C.n('bass',21,1.8,'F2',58); C.n('bass',23,1.8,'C2',56)
 C.n('pizz',26.3,.2,['F2','A3','C4'],60); C.n('pizz',28.8,.2,['C2','G3','Bb3'],60); C.gliss('xyl',C.t(28.1,0),C.t(29.9,0),'F6','F4',v=66,v1=50); hit(C,30.02,'F6',86,.3); C.seq('glock',31.5,'F6:.25 A6 C7:1.2',50); C.seq('clar',30.6,'C5:.5. A4. D5:1. C5:1.',62); C.n('tuba',32.1,.4,'F1',66)
 # =================================================================== 28 the beach: the second half of the tune, and the echo is a little early
-C=cue('beach','beach',swing=.6,lv=1.5,fo=.8,hall=1.1); BC='F6 Bb6:2 C7:2 F6 F6 F7 F7 Gm7:2 C7:2 Bb6 Gm7:2 C7:2 F6:4'; ukes(C,0,' '.join(BC.split()[:-1]),60)
+C=cue('beach','beach',swing=.6,lv=1.5,fo=.8,hall=1.1); BC='F6 Bb6:2 C7:2 F6 F6 F7 F7 Gm7:2 C7:2 Bb6:2 Bbm6:2 F6:2 C7:2 F6:4'; ukes(C,0,' '.join(BC.split()[:-1]),60)
 for b,n in ((0,'F2'),(2,'C2'),(4,'Bb2'),(6,'C2'),(8,'F2'),(10,'C2'),(12,'F2'),(14,'C2'),(16,'F2'),(18,'C2'),(20,'Eb2'),(22,'A2'),(24,'G2'),(26,'C2'),(28,'Bb2'),(30,'Db2'),(32,'C2'),(34,'C2'),(36,'F2'),(38,'C2')): C.n('bass',b,1.8,n,66)
 q=lambda i,b0:[(b0+o,NAME[m],d) for o,d,m,_ in notes(MB[i])]
 NAME={i:('C','Db','D','Eb','E','F','Gb','G','Ab','A','Bb','B')[i%12]+str(i//12-1) for i in range(128)}
@@ -359,7 +363,7 @@ steel(C,0,[(4.5,'F5',.5),(5,'E5',.5),(5.5,'D5',.5),(6,'C5',1.6)],.10); steel(C,8
 C.pad('slow',8,'F6 F6 F7 F7 Gm7:2 C7:2',4,53,69,50); C.n('vib',24,1.6,['F4','Bb4','D5'],40); C.n('clar',25.8,.5,'D4',84); C.n('tsax.h',25.8,.5,'D4',70); steel(C,26.4,((0,'D5',1.1),),.13)
 steel(C,28,[(0,'D5',1.5),(1.5,'Bb4',.5),(2,'F5',1),(3,'Db5',1),(4,'C5',1.5),(5.5,'A4',.5),(6,'G5',1),(7,'E5',1),(8,'F5',3.4)],.14)
 C.seq('clar',28,'D4:1.5 Bb3:.5 F4:1 Db4:1 | C4:1.5 A3:.5 G4:1 E4:1 | F4:3.4',80); C.pad('str',28,'Bb6:2 Bbm6:2 F6/C:2 C7:2 F6:3.6',2,55,74,66); C.pad('strlo.c',28,'Bb6:2 Bbm6:2 F6/C:2 C7:2 F6:3.6',2,48,62,58); C.arp('harp.h',28,'Bb6:2 Bbm6:2 F6:2 C7:2 F6:3','0 2 3 4 5 4',.5,43,52)
-strum(C,36,'F6',62,0,2.4); strum(C,38,'F6',50,0,1.8); C.seq('glock',36.5,'C6:.5 F6 A6:2',38)
+strum(C,36,'F6',62,0,2.4); strum(C,38,'F6',50,0,1.1); C.seq('glock',36.5,'C6:.5 F6 A6:2',38)
 # =================================================================== 29 credits
 C=cue('credits','credits',lv=2.5,fo=.2); C.n('drum',0,1.4,49,100)
 for i in range(7):
