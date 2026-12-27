@@ -18,6 +18,7 @@ const doorSh=op=>{const c=C(),q=e.sil().c;c.save();c.beginPath();c.rect(900,0,11
  const w=DW*cos(op*1.35),lf=DX+DW-w;c.fillStyle=q;c.beginPath();c.moveTo(DX+DW,FL-DH);c.lineTo(lf,FL-DH-op*34);c.lineTo(lf,FL);c.lineTo(DX+DW,FL);c.closePath();for(const[a,b]of[[.16,.44],[.56,.84]])for(const[y0,y1]of[[350,510],[200,335]]){const X=u=>DX+DW-w*(1-u),Y=(u,y)=>FL-y-op*34*(1-u)*(y/DH);c.moveTo(X(a),Y(a,y0));c.lineTo(X(a),Y(a,y1));c.lineTo(X(b),Y(b,y1));c.lineTo(X(b),Y(b,y0));c.closePath()}c.fill('evenodd');c.fillStyle='#fff';c.beginPath();c.arc(lf+w*.10,FL-150,9,0,7);c.fill();c.restore()};
 const tether=(x0,y0,x1,y1)=>alpha(.80,()=>{for(const q of[-1,1])poly([x0+q*26-20,y0-8,x0+q*26+26,y0+6,x1+q*34+22,y1+4,x1+q*34-20,y1+4],'#161616',0)});
 const sunIn=t=>()=>{rect(0,-700,400,700,g(235));M.sun(150,-440,.62,{glow:0,mood:t>18&&t<26?'shock':'happy',look:[.9,.2]})};
+SC._h1={patch,doorSh,tether,sunIn,written,FL};
 SC.open={iris:{in:[960,430],ti:.9},draw(t,D){const b=bt(),T=[0,b*5,7.62,L('a3')-.35,WD('a3','every')-.1,L('a4')-.2,E('a5')+.1,L('a7')-.65],[i,u]=shot(t,T);
  const stand=hat=>M.hatstand(556,858,.96,{hat});
  // everything dark on the wall is one shadow: the door, the hat stand and him
