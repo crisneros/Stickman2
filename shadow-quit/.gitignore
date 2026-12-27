@@ -1,0 +1,8 @@
+node_modules/
+dist/*.mp4
+dist/v/
+audio/*.wav
+audio/.band/
+audio/mixkit/
+audio/cues.json
+__pycache__/

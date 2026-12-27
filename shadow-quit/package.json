@@ -1,0 +1,14 @@
+{
+  "name": "shadow-quit",
+  "version": "1.0.0",
+  "private": true,
+  "description": "The Man Whose Shadow Quit - a 1930s-style cartoon drawn entirely in code",
+  "dependencies": {
+    "@napi-rs/canvas": "^1.2.1",
+    "@fontsource/limelight": "^5.0.0",
+    "@fontsource/chango": "^5.0.0",
+    "@fontsource/yellowtail": "^5.0.0",
+    "@fontsource/special-elite": "^5.0.0",
+    "@fontsource/abril-fatface": "^5.0.0"
+  }
+}
