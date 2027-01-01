@@ -1,0 +1,33 @@
+# Low-poly "you" Shorts: style guide
+
+Studied from Goofy Theory: 48 titles with view counts, 36 thumbnail frames, and scene analyses of three Shorts
+(group project 680K, loud teens at the cinema 3.8M, "on my way" 667K).
+Copy the format, never their scripts, characters or jokes.
+
+## Story
+- Title: "Never [everyday thing] 💀" or "You / Your homeboy [everyday thing] 💀". One instantly relatable annoyance.
+- Second person, present tense. One narrator voices everybody ("He says, ...").
+- Deadpan, slightly angry, fast: 210-270 words a minute, 45-60 s.
+- Hook in the first 2 s, no intro. Each beat is a reply that makes it worse ("He says X. So you do Y.").
+- Starts normal, turns absurd about halfway, ends on petty revenge or a betrayal. Last line can loop into the first.
+
+## Picture
+- Real low-poly 3D: faceted heads, octagon eyes with black octagon pupils, dark red box mouth, box torso, hinged limbs.
+- New shot every 1-3 s (about 25-30 per Short). Alternate wide set, over-the-shoulder, dead-stare close-up and insert (phone, sign, prop).
+- Camera: static or slow push-in, 2-5 degrees of tilt. Shallow focus on close-ups. Light vignette.
+- Motion snaps between poses with a small overshoot, then holds. The mouth follows the voice volume.
+- One background joke per set (signs, portraits, prices).
+
+## Captions
+- Heavy sans caps, 1-3 words, white with a thick black sticker outline, spoken word orange, tilted about 2 degrees, pops in.
+- Centre at 66 % of the height. Numbers as digits.
+
+## Sound
+- Quiet quirky beat under the voice, cut to silence right before the punchline. One effect per action.
+
+## Our cast (ours, keep it consistent)
+- You: spiky orange hair, green hoodie, blue jeans. Homeboy: yellow bucket hat, purple tracksuit, gold $ chain, shades.
+- Language is kept mild (damn, hell, ass) for ad safety. The channel studied swears much harder, with asterisks in captions.
+
+## Used stories
+1. Never lend your homeboy $20 (`shorts/lend20`)
