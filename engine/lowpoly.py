@@ -203,6 +203,8 @@ class Char:
             box((.155,.03,.10), col, g, (.092*d,0,0), (0,0,10*d), top=1.15, rough=.25)
             box((.02,.27,.025), col, g, (.205*d,.14,.02))
         box((.06,.025,.025), col, g, (0,-.01,.025)); return g
+    def fingers(s, d):  # open hand: never one raised finger, it reads as a rude gesture
+        for i in range(4): box((.024,.034,(.085,.10,.095,.075)[i]), s.skin, s.hand[d], (-.045*d+.03*i*d,-.01,-.135), (0,(8-5*i)*d,0), top=1.05)
     def finger(s, d): box((.034,.034,.11), s.skin, s.hand[d], (.0,-.01,-.15), top=1.1)
     def chain(s):
         for i in range(9):

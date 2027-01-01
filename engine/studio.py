@@ -21,7 +21,7 @@ def you_old(**k):
 def homie(**k):
     a = dict(skin='#8a5a3c', shirt='#7b3fb5', pants='#7b3fb5', hair='#20140f', style='short', sleeve='long', shoes='#ffffff'); a.update(k)
     c = Char(**a); c.hat('#f2c230', '#20140f'); c.chain()
-    for d in (-1,1): c.finger(d)
+    for d in (-1,1): c.fingers(d)
     return c
 def butler(**k):
     c = Char(skin='#f0c8a8', shirt='#23232b', pants='#23232b', hair='#8b8b92', style='short', sleeve='long', shoes='#111116', **k)
