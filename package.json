@@ -1,0 +1,24 @@
+{
+  "name": "stickman2",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/crisneros/Stickman2.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "bugs": {
+    "url": "https://github.com/crisneros/Stickman2/issues"
+  },
+  "homepage": "https://github.com/crisneros/Stickman2#readme",
+  "dependencies": {
+    "@fontsource/fredoka": "^6.0.1",
+    "three": "^0.188.0"
+  }
+}
