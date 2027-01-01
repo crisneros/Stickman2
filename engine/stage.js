@@ -24,7 +24,7 @@ export class Stage {
     for (let i = 0; i < ws.length; i++) if (ph.every((p, j) => ws[i + j] && k(ws[i + j].w) === p) && --n === 0) return ws[i].s;
     throw Error('phrase not found: ' + phrase);
   }
-  mouth(t) { const e = this.voice.env, i = t * FPS, a = Math.floor(i); return clamp(lerp(e[a] || 0, e[a + 1] || 0, i - a) * 1.05 - .08); }
+  mouth(t) { const e = this.voice.env, i = t * FPS, a = Math.floor(i); let pk = .12; for (let j = a - 24; j <= a + 24; j++) pk = Math.max(pk, e[j] || 0); return clamp(lerp(e[a] || 0, e[a + 1] || 0, i - a) / pk * 1.25 - .15); } // auto-gain, so whispers still move the mouth
   char(name) {
     if (this.chars[name]) return this.chars[name];
     const c = document.createElement('canvas'), q = { c, res: 0 }; q.geo = new T.PlaneGeometry(W * UNIT, H * UNIT); q.geo.translate(0, (FEET - H / 2) * UNIT, 0);
