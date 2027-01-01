@@ -59,6 +59,7 @@ export const LOOKS = {
       for (const q of [-1, 1]) shape(c, '#7d89aa', k => { k.moveTo(q * 40, 438); k.lineTo(q * 78, 500); k.lineTo(q * 56, 512); k.lineTo(q * 66, 530); k.lineTo(q * 2, 622); k.closePath(); }, 6);
       line(c, [[0, 622], [0, 750]], 6, INK); for (const y of [650, 695]) shape(c, '#39415c', k => k.arc(13, y, 6, 0, TAU), 3); },
     tag(c, t) { c.save(); c.translate(98, 690); c.rotate(Math.sin(t * 3) * .12 - .1); line(c, [[0, 0], [10, 26]], 4, INK); shape(c, '#fff6d8', k => { k.moveTo(10, 22); k.lineTo(32, 40); k.lineTo(32, 92); k.lineTo(-12, 92); k.lineTo(-12, 40); k.closePath(); }, 6); c.fillStyle = '#d8343f'; c.font = '700 19px Fredoka'; c.textAlign = 'center'; c.fillText('SALE', 10, 72); c.restore(); },
+    badge(c) { line(c, [[-62, 690], [-62, 712]], 5, INK); shape(c, '#2f7fd8', k => k.roundRect(-84, 708, 44, 58, 7), 6); c.fillStyle = '#fff'; c.fillRect(-76, 717, 28, 22); c.fillStyle = '#ffe07a'; c.fillRect(-76, 745, 28, 8); c.fillStyle = INK; c.beginPath(); c.arc(-62, 726, 6, 0, TAU); c.fill(); },
     hairBack() {}, hair(c, y) { shape(c, '#1d1838', k => { k.moveTo(-149, 2); k.bezierCurveTo(-178, -110, -120, -182, 0, -182); k.bezierCurveTo(120, -182, 178, -110, 149, 2); k.quadraticCurveTo(136, -50, 112 + y * 8, -70); k.quadraticCurveTo(70 + y * 20, -112, y * 40, -74); k.quadraticCurveTo(-70 + y * 20, -112, -112 + y * 8, -70); k.quadraticCurveTo(-136, -50, -149, 2); });
       for (const q of [-70, -25, 25, 70]) line(c, [[q + y * 12, -118], [q * 1.1, -150], [q * .9, -168]], 6, '#565083'); } },
   barista: { sleeve: '#fdf7ea', hi: '#fff', leg: '#4a3a55', shoe: ['#fff', '#fff'], blush: '#ffb9b4', lash: true,
@@ -83,6 +84,19 @@ export const LOOKS = {
     hairBack(c) { for (const q of [-1, 1]) for (let i = 0; i < 3; i++) shape(c, '#c6c1d4', k => k.arc(q * (142 - i * 3), -10 + i * 34, 30, 0, TAU)); },
     hair(c, y) { c.translate(0, -34); shape(c, '#6f6350', k => { k.moveTo(-158, -60); k.bezierCurveTo(-176, -170, -80, -206, 10, -200); k.bezierCurveTo(120, -198, 180, -140, 160, -60); k.closePath(); });
       shape(c, '#857762', k => { k.moveTo(-150 + y * 26, -62); k.quadraticCurveTo(y * 60, -128, 150 + y * 26, -62); k.quadraticCurveTo(y * 90, -26, -150 + y * 26, -62); }); line(c, [[-60, -176], [-20, -140], [-30 + y * 20, -108]], 5, '#4f4537'); line(c, [[70, -172], [50, -140], [60 + y * 20, -106]], 5, '#4f4537'); } },
+  guard: { sleeve: '#3a63b8', hi: '#7f9fe0', leg: '#27406f', shoe: ['#1b1533', '#1b1533'],
+    body(c) { const t = torso(96, 122, 750); shape(c, '#3a63b8', t); shadeTorso(c, t, '#284a91'); shape(c, null, t); shape(c, '#1b1533', k => { k.moveTo(-14, 446); k.lineTo(14, 446); k.lineTo(10, 620); k.lineTo(0, 640); k.lineTo(-10, 620); k.closePath(); }, 5); shape(c, '#ffd25a', k => { for (let i = 0; i < 10; i++) { const a = i * Math.PI / 5 - Math.PI / 2, r = i % 2 ? 12 : 26; k[i ? 'lineTo' : 'moveTo'](62 + Math.cos(a) * r, 540 + Math.sin(a) * r); } k.closePath(); }, 5); shape(c, '#1b1533', k => k.rect(-120, 704, 240, 26), 5); shape(c, '#ffd25a', k => k.roundRect(-20, 700, 40, 34, 6), 5); },
+    hair(c, y, p) { const x = y * 68; for (const q of [-1, 1]) shape(c, '#6b3f24', k => { k.moveTo(x, 58); k.quadraticCurveTo(x + q * 36, 40, x + q * 66, 76); k.quadraticCurveTo(x + q * 30, 90, x, 76); k.closePath(); }, 6);
+      if (p.hat === 'off') { for (const q of [-.5, 0, .5]) line(c, [[q * 30, -148], [q * 60, -178], [q * 90 + 8, -184]], 7, INK); return; }
+      const h = p.hat || {}; c.save(); c.translate((h.x || 0), (h.y || 0) - 6); c.rotate(h.r || 0); shape(c, '#284a91', k => { k.moveTo(-148, -78); k.bezierCurveTo(-210, -190, -90, -214, 0, -206); k.bezierCurveTo(90, -214, 210, -190, 148, -78); k.closePath(); }); shape(c, '#1b1533', k => { k.moveTo(-148, -80); k.quadraticCurveTo(0, -112, 148, -80); k.lineTo(146, -52); k.quadraticCurveTo(0, -86, -146, -52); k.closePath(); }, 6); shape(c, '#ffd25a', k => k.arc(y * 40, -142, 20, 0, TAU), 6); shape(c, '#1b1533', k => { k.moveTo(-96 + y * 40, -66); k.quadraticCurveTo(y * 60, -96, 96 + y * 40, -66); k.quadraticCurveTo(y * 70, -34, -96 + y * 40, -66); }, 6); c.restore(); } },
+  manager: { sleeve: '#3f6b57', hi: '#7fae96', leg: '#2f5142', shoe: ['#3b2430', '#3b2430'], cuff: '#fff', blush: '#ffc4b8',
+    body(c) { const t = torso(88, 122, 745); shape(c, '#3f6b57', t); shadeTorso(c, t, '#2c5041'); shape(c, null, t); shape(c, '#fff', k => { k.moveTo(-44, 440); k.lineTo(0, 600); k.lineTo(44, 440); k.closePath(); }, 6); for (const q of [-1, 1]) { shape(c, '#548570', k => { k.moveTo(q * 44, 438); k.lineTo(q * 80, 505); k.lineTo(q * 2, 612); k.closePath(); }, 6); shape(c, '#d8343f', k => { k.moveTo(0, 466); k.lineTo(q * 34, 448); k.lineTo(q * 34, 486); k.closePath(); }, 5); } for (const y of [650, 695]) shape(c, '#ffd25a', k => k.arc(0, y, 7, 0, TAU), 4); },
+    hairBack(c) { for (const q of [-1, 1]) for (let i = 0; i < 3; i++) shape(c, '#8e7f8f', k => k.arc(q * (140 - i * 2), -44 + i * 30, 32, 0, TAU)); },
+    hair(c, y) { const x = y * 62; for (const q of [-1, 1]) { c.beginPath(); c.arc(x + q * 54 * (1 - .12 * q * y), 12, 46, 0, TAU); c.fillStyle = 'rgba(170,220,255,.18)'; c.fill(); c.lineWidth = 8; c.strokeStyle = '#8a5a1c'; c.stroke(); } line(c, [[x - 10, 8], [x + 10, 8]], 8, '#8a5a1c'); line(c, [[-20, -148], [0, -176], [34, -168]], 7, '#8e7f8f'); } },
+  teller: { sleeve: '#e98fb0', hi: '#ffc4d8', leg: '#4a3a55', shoe: ['#fff', '#fff'], blush: '#ffb9b4', lash: true,
+    body(c) { const t = torso(80, 100); shape(c, '#e98fb0', t); shadeTorso(c, t, '#c96a8f'); shape(c, null, t); for (const q of [-1, 1]) shape(c, '#fff', k => { k.moveTo(0, 470); k.lineTo(q * 60, 442); k.lineTo(q * 50, 500); k.closePath(); }, 6); shape(c, '#fff', k => k.roundRect(20, 556, 54, 24, 6), 4); },
+    hairBack(c) { shape(c, '#d9a43a', k => { k.moveTo(-158, 0); k.bezierCurveTo(-180, -130, -100, -178, 0, -178); k.bezierCurveTo(100, -178, 180, -130, 158, 0); k.quadraticCurveTo(190, 120, 130, 130); k.lineTo(-130, 130); k.quadraticCurveTo(-190, 120, -158, 0); }); },
+    hair(c, y) { shape(c, '#f0c04e', k => { k.moveTo(-152, 30); k.bezierCurveTo(-182, -100, -110, -176, 0, -176); k.bezierCurveTo(110, -176, 182, -100, 152, 30); k.quadraticCurveTo(140, -50, 60 + y * 20, -104); k.quadraticCurveTo(-70 + y * 20, -40, -152, 30); }); line(c, [[40, -144], [90, -116], [120, -70]], 6, '#ffe39a'); } },
   woman: { sleeve: '#2c2744', hi: '#5a5283', leg: '#2c2744', shoe: ['#111', '#111'], lash: true, lips: '#b3203a',
     body(c) { const t = torso(82, 112, 800); shape(c, '#2c2744', t); shadeTorso(c, t, '#17132a'); shape(c, null, t); line(c, [[0, 500], [0, 800]], 6, INK); for (const y of [560, 620, 680]) shape(c, '#d3a94a', k => k.arc(-20, y, 8, 0, TAU), 4); },
     collar(c) { shape(c, '#3a3459', k => { k.moveTo(-98, 500); k.lineTo(-116, 404); k.quadraticCurveTo(-60, 440, 0, 500); k.quadraticCurveTo(60, 440, 116, 404); k.lineTo(98, 500); k.lineTo(0, 560); k.closePath(); }); },
@@ -149,14 +163,14 @@ export function drawPuppet(c, name, p) {
     hand(c, ...e, an + (a.rot || 0), a.hand, q, a.item);
     if (L.watch && q > 0) { c.save(); c.translate(e[0], e[1]); c.rotate(an); shape(c, '#f2b61f', k => k.roundRect(-14, -34, 24, 68, 8), 6); shape(c, '#ffe27a', k => k.arc(-2, 0, 24, 0, TAU), 6); shape(c, '#fff', k => k.arc(-2, 0, 14, 0, TAU), 4); line(c, [[-2, 0], [-2, -8]], 4, INK); line(c, [[-2, 0], [5, 0]], 4, INK); c.restore(); } };
   if (p.backArm) arm(p.backArm, p.backArm < 0 ? p.armL : p.armR);
-  L.body(c, p); if (L.tag && p.tag) L.tag(c, p.t || 0);
+  L.body(c, p); if (L.tag && p.tag) L.tag(c, p.t || 0); if (p.badge && L.badge) L.badge(c);
   const front = []; for (const q of [-1, 1]) if (p.backArm !== q) front.push(q);
   const low = front.filter(q => !((q < 0 ? p.armL : p.armR) || {}).over); low.forEach(q => arm(q, q < 0 ? p.armL : p.armR));
   if (L.collar) L.collar(c);
   head(() => {
     const g = c.createRadialGradient(-40, -46, 40, 0, 0, R * 1.05); g.addColorStop(0, '#fff'); g.addColorStop(.72, '#fdfbff'); g.addColorStop(1, '#d9d2ee');
     shape(c, g, k => k.arc(0, 0, R, 0, TAU)); c.save(); c.beginPath(); c.arc(0, 0, R - 4, 0, TAU); c.clip(); face(c, p, L.beard ? { ...L } : L); c.restore();
-    if (L.beard) face(c, p, L); if (L.hair) L.hair(c, p.yaw || 0);
+    if (L.beard) face(c, p, L); if (L.hair) L.hair(c, p.yaw || 0, p);
   });
   front.filter(q => !low.includes(q)).forEach(q => arm(q, q < 0 ? p.armL : p.armR));
   c.restore();

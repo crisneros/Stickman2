@@ -25,11 +25,11 @@ for a,b in keep:
     if len(y) > f and len(s) > f:
         r = np.linspace(0,1,f); y[-f:] = y[-f:]*(1-r)+s[:f]*r; s = s[f:]
     y = np.concatenate([y,s])
-sf.write("/tmp/_t.wav", y, SR)
-subprocess.run(["ffmpeg","-v","error","-y","-i","/tmp/_t.wav","-af",f"rubberband=tempo={TEMPO}","-ar",str(SR),outw],check=True)
+sf.write(outw+".tmp.wav", y, SR)
+subprocess.run(["ffmpeg","-v","error","-y","-i",outw+".tmp.wav","-af",f"rubberband=tempo={TEMPO}","-ar",str(SR),outw],check=True)
 a16 = (pcm(["-i",outw],16000)*32767).astype(np.int16)
 orig = open(script).read().split(); toks = [re.sub(r"[^a-z']","",w.lower()) for w in orig]
-d = Decoder(samprate=16000, loglevel="FATAL")
+d = Decoder(samprate=16000, loglevel="FATAL"); d.add_word("hoodie", "HH UH D IY", True)
 for t in toks:
     if d.lookup_word(t) is None: print("NOT IN DICT:", t)
 d.set_align_text(" ".join(toks)); d.start_utt(); d.process_raw(a16.tobytes(), full_utt=True); d.end_utt()

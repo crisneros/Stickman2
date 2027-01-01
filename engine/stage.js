@@ -11,9 +11,9 @@ export const ramp = (t, a, b) => ease((t - a) / (b - a));
 
 export class Stage {
   constructor(set, voice) {
-    this.voice = voice; this.set = set;
+    this.voice = voice; this.sets = set; this.set = set.cafe;
     this.r = new T.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true }); this.r.setSize(VW, VH, false); this.r.shadowMap.enabled = true; this.r.shadowMap.type = T.PCFSoftShadowMap;
-    this.scene = new T.Scene(); this.scene.add(set.group); this.cam = new T.PerspectiveCamera(35, VW / VH, .05, 80);
+    this.scene = new T.Scene(); for (const k in set) this.scene.add(set[k].group); this.cam = new T.PerspectiveCamera(35, VW / VH, .05, 80);
     this.hemi = new T.HemisphereLight('#fff3df', '#8a6f86', 2.0); this.sun = new T.DirectionalLight('#ffe2b0', 2.3); this.sun.position.set(-4, 7, 6.5); this.sun.castShadow = true;
     const s = this.sun.shadow; s.mapSize.set(2048, 2048); Object.assign(s.camera, { left: -7, right: 7, top: 6, bottom: -6, near: 1, far: 24 }); s.bias = -.0006; s.normalBias = .03; s.radius = 5;
     this.scene.add(this.hemi, this.sun); this.chars = {};
@@ -38,7 +38,7 @@ export class Stage {
   render(shot, t) {
     const u = (t - shot.s) / (shot.e - shot.s), lt = t - shot.s, f = shot.frame(u, lt, t), c = this.c, cam = this.cam;
     const C = f.cam; cam.fov = C.fov || 35; cam.position.set(...C.p); cam.up.set(Math.sin(C.roll || 0), Math.cos(C.roll || 0), 0); cam.lookAt(...C.t); cam.updateProjectionMatrix(); cam.updateMatrixWorld();
-    const L = f.light ?? 1; this.hemi.intensity = 2.0 * L; this.sun.intensity = 2.3 * L; this.set.door.rotation.y = f.door || 0;
+    const L = f.light ?? 1; this.hemi.intensity = 2.0 * L; this.sun.intensity = 2.3 * L; const sn = f.set || 'cafe'; this.set = this.sets[sn]; if (f.monitor) this.set.monitor?.(f.monitor); for (const k in this.sets) this.sets[k].group.visible = k === sn; if (this.set.door) this.set.door.rotation.y = f.door || 0; if (this.set.swing) this.set.swing.rotation.y = f.swing ?? -1.9;
     for (const k in this.chars) { const q = this.chars[k]; q.mesh.visible = q.sh.visible = q.blob.visible = false; }
     const head = {};
     for (const [name, p] of Object.entries(f.chars)) {

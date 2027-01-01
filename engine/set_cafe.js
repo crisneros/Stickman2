@@ -1,9 +1,9 @@
 // A 3D cafe set built from primitives + canvas textures. Camera mostly looks towards -z.
 import * as T from 'three';
-const cv = (w, h, f) => { const c = document.createElement('canvas'); c.width = w; c.height = h; f(c.getContext('2d'), w, h); const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; return t; };
-const rep = (t, x, y) => { t.wrapS = t.wrapT = T.RepeatWrapping; t.repeat.set(x, y); return t; };
-const rnd = s => { let a = s; return () => (a = (a * 16807) % 2147483647) / 2147483647; };
-const mat = (color, map, o = {}) => new T.MeshLambertMaterial({ color, map, ...o });
+export const cv = (w, h, f) => { const c = document.createElement('canvas'); c.width = w; c.height = h; f(c.getContext('2d'), w, h); const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; return t; };
+export const rep = (t, x, y) => { t.wrapS = t.wrapT = T.RepeatWrapping; t.repeat.set(x, y); return t; };
+export const rnd = s => { let a = s; return () => (a = (a * 16807) % 2147483647) / 2147483647; };
+export const mat = (color, map, o = {}) => new T.MeshLambertMaterial({ color, map, ...o });
 export function buildCafe() {
   const g = new T.Group(), r = rnd(7);
   const box = (w, h, d, x, y, z, m, cast = true) => { const b = new T.Mesh(new T.BoxGeometry(w, h, d), m); b.position.set(x, y, z); b.castShadow = cast; b.receiveShadow = true; g.add(b); return b; };
