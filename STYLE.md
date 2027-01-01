@@ -32,5 +32,6 @@ Copy the format, never their scripts, characters or jokes.
 ## Used stories
 1. Never lend your homeboy $20 (`shorts/lend20`)
 2. Never check your bank account on a Monday (`shorts/monday`): $4, tacos, one horse; the horse is rich and says "I got you Friday"
+3. Never split the bill with your friends (`shorts/split`): one tap water costs $900, ten years of dishes, buys the restaurant; homeboy repeats "Let's just split it evenly"
 
 Running gag: whoever owes you money ends on "I got you Friday, bro."
