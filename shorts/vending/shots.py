@@ -178,7 +178,7 @@ def s21():
     def u(t, T):
         ey.face(t,(.5*math.sin(t*2.5),-.2),16,.8); dr.location = (0,-.14,.70-.25*((t*2)%1)); e.rotation_euler = (0,R(1.5*math.sin(t*5)),0)
         for k,o in enumerate(st): q = (t*.9+k/6)%1; o.location = (.05*math.sin(q*7+k),1.7-.2,2.1+.35*q); o.scale = (.3+.8*q if q<.9 else .001,)*3
-        c.go(t,1.88,(.3,-1.6,2.35),(.05,-1.1,2.3),(0,1.85,2.10),-3)
+        c.go(t,1.88,(.3,-1.6,2.35),(.05,-1.1,2.2),(0,1.85,1.93),-3)
     return u
 @shot(27.58, 28.54)
 def s22():
@@ -187,7 +187,7 @@ def s22():
     return u
 @shot(28.54, 30.35)
 def s23():
-    hall(); v = Vend((.28,.45,0),-12,eyes=True,disp='$1.00'); y = you(loc=(-.62,-.35,0),rz=120); q = empty(None,(.12,-.62,.66),(0,-5,0)); box((.86,.02,.34),PAPER,q); text('INVOICE',.085,INK,q,(0,-.016,.09)); text('YOU OWE: $1',.115,RED,q,(0,-.016,-.05)); c = Cam(38)
+    hall(); v = Vend((.28,.45,0),-12,eyes=True,disp='$1.00'); y = you(loc=(-.62,-.35,0),rz=120); q = empty(None,(.10,-.62,2.34),(0,-5,0)); box((.86,.02,.34),PAPER,q); text('INVOICE',.085,INK,q,(0,-.016,.09)); text('YOU OWE: $1',.115,RED,q,(0,-.016,-.05)); c = Cam(38)
     def u(t, T): v.eyes.face(t,(-.6,-.1),18,.8); v.talk(.5*env(T)); q.scale = (pop(t,.45),)*3; q.location.y = -.72; y.idle(t); y.a(1,10,6,16); y.a(-1,10,6,16); y.face(t,yaw=12); c.go(t,1.81,(.3,-4.9,1.6),(.05,-4.3,1.5),(-.02,0,1.20),-3)
     return u
 @shot(30.35, 31.66)

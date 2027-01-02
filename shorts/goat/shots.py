@@ -59,7 +59,7 @@ def s04():
 @shot(6.21, 8.80)
 def s05():
     yard(); h = homie(loc=(-.40,0,0),rz=6); h.shades(); g = Goat((.30,-.15,0),-16,1.15,'$100'); q = empty(None,(.20,-.95,.58),(0,-5,0)); box((.50,.02,.21),GRN,q); text('ASSET',.13,'#ffffff',q,(0,-.016,0)); c = Cam(44,8)
-    def u(t, T): h.idle(t); k = snap(t,[(0,0),(1.70,1)]); h.a(1,24,42,24,hand=-10); h.a(-1,30+30*k,20+24*k,70-20*k,hand=-30); h.face(t,tk(T,(6.75,7.6),(7.62,8.7)),6*k,.02,(.1,0),tilt=5*math.sin(t*4)); g.look(t,0,tilt=4,chew=True); q.scale = (pop(t,1.78),)*3; g.tag.scale = (.001 if t>1.78 else 1,)*3; c.go(t,2.59,(.2,-3.9,1.5),(.05,-3.3,1.45),(.06,0,1.30),3)
+    def u(t, T): h.idle(t); k = snap(t,[(0,0),(1.70,1)]); h.a(1,24,42,24,hand=-10); h.a(-1,30+30*k,20+24*k,70-20*k,hand=-30); h.face(t,tk(T,(6.75,7.6),(7.62,8.7)),6*k,.02,(.1,0),tilt=5*math.sin(t*4)); g.look(t,0,tilt=4,chew=True); q.scale = (pop(t,1.78),)*3; g.tag.scale = (.001 if t>1.78 else 1,)*3; c.go(t,2.59,(.2,-3.9,1.5),(.05,-3.3,1.40),(.04,0,1.14),3)
     return u
 @shot(8.80, 10.19)
 def s06():
@@ -86,7 +86,7 @@ def s09():
     return u
 @shot(14.00, 15.03)
 def s10():
-    yard(); g = Goat(ROOF,-4,1.3); w = empty(None,(.40,1.4,3.72),(0,6,0)); box((.52,.02,.24),'#ffffff',w); text('NO.',.17,INK,w,(0,-.016,0)); c = Cam(50,8)
+    yard(); g = Goat(ROOF,-4,1.3); w = empty(None,(.46,1.4,4.02),(0,6,0)); box((.52,.02,.24),'#ffffff',w); text('NO.',.17,INK,w,(0,-.016,0)); c = Cam(50,8)
     def u(t, T): g.look(t,0,yaw=26*math.sin(t*9)*(t<.72),chew=t>.75); w.scale = (pop(t,.45),)*3; c.go(t,1.03,(.3,-2.1,3.9),(.15,-1.6,4.05),(.12,2,4.15),-3)
     return u
 @shot(15.03, 16.32)
@@ -139,7 +139,7 @@ def s18():
     return u
 @shot(27.55, 29.29)
 def s19():
-    reset('#0d1230',.35); rn = random.Random(2); [box((.05,.02,.05),'#ffffff',None,(rn.uniform(-5,5),12,rn.uniform(-2,9)),(0,45,0),emit=3) for _ in range(70)]; sun((50,-10,40),3.2); ico((3.2,3.2,1.2),'#b9bcc8',None,(0,1.5,-1.12),sub=3,jit=.02); [cyl(r,.05,'#9a9eac',None,(x,y,z),n=10,r2=r*.8) for x,y,z,r in ((-.8,-.3,-.16,.25),(.95,.1,-.12,.3),(.35,-.9,-.24,.16))]; ea = ico(.9,'#2f7fd8',None,(1.3,9,4.2),sub=2); ico((.5,.3,.4),'#6cbf4b',None,(1.1,8.35,4.4),sub=1,jit=.2)
+    reset('#0d1230',.35); rn = random.Random(2); [box((.05,.02,.05),'#ffffff',None,(rn.uniform(-5,5),12,rn.uniform(-2,9)),(0,45,0),emit=3) for _ in range(70)]; sun((50,-10,40),3.2); ico((3.2,3.2,1.2),'#b9bcc8',None,(0,1.5,-1.12),sub=3,jit=.02); [cyl(r,.05,'#9a9eac',None,(x,y,z),n=10,r2=r*.8) for x,y,z,r in ((-.8,-.3,-.16,.25),(.95,.1,-.12,.3),(.35,-.9,-.24,.16))]; ea = ico(.9,'#2f7fd8',None,(1.3,9,5.7),sub=2); ico((.5,.3,.4),'#6cbf4b',None,(1.1,8.35,5.9),sub=1,jit=.2)
     g = Goat((-.05,0,.03),-28,1.15); ico(.38,'#bfe6ff',g.h,(0,-.06,.05),sub=2) if False else None; cyl(.02,1.5,'#dddddd',None,(.55,.2,.75)); f = empty(None,(.55,.2,1.3)); box((.62,.02,.36),GRN,f,(.32,0,0)); text('UP',.22,'#ffffff',f,(.32,-.02,0)); v = empty(None,(0,-.2,2.28)); text('$1,000,000,000',.20,'#7cf0a0',v,emit=1); c = Cam(36)
     def u(t, T): v.scale = (snap(t,[(0,3),(.30,1)],.1) if t>.25 else .001,)*3; z = .30*abs(math.sin(t*3.2)); g.root.location.z = .03+z; g.look(t,.6*(t>.9)*max(0,math.sin(t*15)),tilt=6*math.sin(t*3)); f.rotation_euler = (0,0,R(10*math.sin(t*5))); c.go(t,1.74,(.4,-4.8,1.1),(.1,-4.3,1.2),(.02,0,1.42),-4)
     return u
