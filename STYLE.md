@@ -27,11 +27,14 @@ Copy the format, never their scripts, characters or jokes.
 
 ## Our cast (ours, keep it consistent)
 - You: spiky orange hair, green hoodie, blue jeans. Homeboy: yellow bucket hat, purple tracksuit, gold $ chain, shades.
+- Homeboy has open hands. Never a single raised finger: it reads as a rude gesture.
 - Language is kept mild (damn, hell, ass) for ad safety. The channel studied swears much harder, with asterisks in captions.
 
 ## Used stories
 1. Never lend your homeboy $20 (`shorts/lend20`)
 2. Never check your bank account on a Monday (`shorts/monday`): $4, tacos, one horse; the horse is rich and says "I got you Friday"
 3. Never split the bill with your friends (`shorts/split`): one tap water costs $900, ten years of dishes, buys the restaurant; homeboy repeats "Let's just split it evenly"
+4. Never sign up for a free trial (`shorts/trial`): the cancel button grows legs, six months on hold, a mountain, homeboy is the boss; cancelling is a free trial too
+5. Never buy a car from your homeboy (`shorts/car`): it has one horsepower, the horse wins $1 million, but homeboy only sold you the car
 
 Running gag: whoever owes you money ends on "I got you Friday, bro."

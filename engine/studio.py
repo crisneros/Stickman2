@@ -84,7 +84,7 @@ class Horse:
         box((.07,.03,.03), '#15151b', g, (0,-.02,.03)); return g
     def chain(s):
         for i in range(9): a = R(200+i*17.5); box((.055,.04,.055), '#f3b62b', s.bod, (.22*math.cos(a),-.78-.03*math.sin(-a),.32+.24*math.sin(a)), (0,-math.degrees(a),0), **GOLD)
-        box((.14,.04,.14), '#f3b62b', s.bod, (0,-.80,.06), (0,45,0), **GOLD); text('$',.14,'#7a4b00',s.bod,(0,-.825,.06))
+        box((.14,.04,.14), '#f3b62b', s.bod, (0,-.80,.06), (0,45,0), **GOLD); text('$',.14,'#7a4b00',s.bod,(0,-.845,.06))
     def gallop(s, t, sp=15):
         for i in range(4): p = math.sin(t*sp+(0,.7,3.3,4.0)[i]); s.leg[i].rotation_euler = (R(42*p),0,0); s.shin[i].rotation_euler = (R(50*max(0,math.cos(t*sp+(0,.7,3.3,4.0)[i]))),0,0)
         s.bod.location.z = 1.05+.09*math.sin(t*sp); s.bod.rotation_euler = (R(7*math.sin(t*sp+1)),0,0)
