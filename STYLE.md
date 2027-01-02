@@ -36,5 +36,11 @@ Copy the format, never their scripts, characters or jokes.
 3. Never split the bill with your friends (`shorts/split`): one tap water costs $900, ten years of dishes, buys the restaurant; homeboy repeats "Let's just split it evenly"
 4. Never sign up for a free trial (`shorts/trial`): the cancel button grows legs, six months on hold, a mountain, homeboy is the boss; cancelling is a free trial too
 5. Never buy a car from your homeboy (`shorts/car`): it has one horsepower, the horse wins $1 million, but homeboy only sold you the car
+6. Never borrow money from your mom (`shorts/mom`): $20 comes with a receipt since birth, you fix phones until 60, then the sandwich has a receipt
+7. Never go grocery shopping hungry (`shorts/hungry`): a whole shark, $11,000, you eat it all in the parking lot and forgot the milk
+8. Never let your homeboy invest your money (`shorts/goat`): the investment is a goat that goes up (on the roof), everybody says hold, he hands you the goat
+9. Never trust a vending machine (`shorts/vending`): stuck chips, a coffee machine judge, you work inside the machine and get stuck too
+
+Channel banner: `python3 shorts/banner/shots.py OUT.png 2560 24` (keep the important part inside the central 1546x423)
 
 Running gag: whoever owes you money ends on "I got you Friday, bro."
