@@ -102,6 +102,8 @@ class Cam:
         if lens: s.d.lens = lens
         s.d.dof.focus_distance = (Vector(tgt)-Vector(loc)).length
 
+    def go(s, t, D, a, b, tgt, roll=0): s.at(lerp(t, a, b, 0, D), tgt, roll)
+
 def clamp(x): return max(0, min(1, x))
 def snap(t, keys, d=.16):
     """piecewise hold values with a fast, slightly overshooting move at each key: [(t0,v0),(t1,v1)...]"""

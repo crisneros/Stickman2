@@ -8,6 +8,14 @@ FPS = 24; SH = {}; ENV = []
 def start(f):
     x, sr = sf.read(os.path.dirname(os.path.abspath(f))+'/audio/v.wav'); W = sr//FPS
     e = np.array([np.sqrt((x[i:i+W]**2).mean()) for i in range(0, len(x), W)]); ENV.extend(np.clip(e/np.percentile(e, 92), 0, 1))
+def borrow(short, *names):
+    """reuse helpers (sets, props, characters) from another Short: borrow('lend20','court') puts them in the caller's module"""
+    import ast, inspect
+    g = inspect.stack()[1].frame.f_globals; f = f'{HERE}/../shorts/{short}/shots.py'; found = set()
+    for n in ast.parse(open(f).read()).body:
+        nm = getattr(n,'name',None) or (n.targets[0].id if isinstance(n, ast.Assign) and isinstance(n.targets[0], ast.Name) else None)
+        if nm in names: exec(compile(ast.Module([n], []), f, 'exec'), g); found.add(nm)
+    assert found == set(names), set(names)-found
 def env(T): i = int(T*FPS); return float(ENV[i]) if 0 <= i < len(ENV) else 0
 def tk(T, *iv): return env(T) if any(a <= T <= b for a, b in iv) else 0
 def shot(a, b):

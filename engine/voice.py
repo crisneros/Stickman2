@@ -19,7 +19,7 @@ G=[((m[1] or m[3]),(m[2] or m[3])) for m in re.finditer(r'\[([^|]+)\|([^\]]+)\]|
 # a closing quote right after ] is its own token: glue it on
 G=[g for g in G if re.search(r'[A-Za-z]',g[0])]
 cl=[[re.sub(r"[^a-z']",'',w.lower()) for w in g[0].split()] for g in G]; flat=sum(cl,[])
-d=Decoder(samprate=16000,loglevel='FATAL'); X={"button's":'B AH T AH N Z',"beard's":'B IH R D Z','homeboy':'HH OW M B OY','ski':'S K IY'}
+d=Decoder(samprate=16000,loglevel='FATAL'); X={"button's":'B AH T AH N Z',"beard's":'B IH R D Z','homeboy':'HH OW M B OY',"homeboy's":'HH OW M B OY Z','ski':'S K IY'}
 for w in set(flat):
     if d.lookup_word(w) is None: assert w in X,('add pronunciation',w); d.add_word(w,X[w],True)
 d.set_align_text(' '.join(flat)); d.start_utt(); d.process_raw(pcm('v.wav',16000,'s16le'),full_utt=True); d.end_utt()
