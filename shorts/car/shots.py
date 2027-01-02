@@ -126,8 +126,8 @@ def engine_bay(rz=0):
     k = Car((0,1.25,0),0); k.hood.rotation_euler = (R(-68),0,0); H = horse(loc=(0,.95,-.62)); [setattr(o,'hide_render',True) for i in range(4) for e in (H.leg[i],H.shin[i]) for o in e.children]; return k, H
 @shot(13.66, 15.44)
 def s11():
-    lot(); k, H = engine_bay(); c = Cam(44,8); hay = [box((.20,.014,.014),'#e8c65a',None,(-.5+.1*i,-.05-.25*(i%3),.86),(0,0,i*47)) for i in range(11)]; n = empty(None,(-.34,-.25,2.02),(0,-8,0)); box((.50,.03,.30),'#ffe14a',n); text('1 HP',.17,'#22262e',n,(0,-.025,0))
-    def u(t, T): q = snap(t,[(0,0),(.10,1)],.2); H.root.location.z = -1.30+.68*q; H.face(t,.8*(.15<t<.55),0,(0,0),neck=2,yaw=0,blink=t>.9); k.shake(t,.4); n.scale = (pop(t,.88),)*3; c.at((lerp(t,.3,.1,0,1.7),lerp(t,-3.9,-3.0,0,1.7),1.85),(0,0,1.45),roll=lerp(t,-5,-2,0,1))
+    lot(); k, H = engine_bay(); c = Cam(44,8); hay = [box((.20,.014,.014),'#e8c65a',None,(-.5+.1*i,-.05-.25*(i%3),.86),(0,0,i*47)) for i in range(11)]; n = empty(None,(-.34,-.25,2.02),(0,-8,0)); box((.50,.03,.30),'#ffe14a',n); text('1 HP',.17,'#22262e',n,(0,-.025,0)); hy = H.root.location.y
+    def u(t, T): q = snap(t,[(0,0),(.10,1)],.2); H.root.location.z = -1.30+.68*q; H.root.location.y = hy+.55*(1-min(1,q)); H.face(t,.8*(.15<t<.55),0,(0,0),neck=2,yaw=0,blink=t>.9); k.shake(t,.4); n.scale = (pop(t,.88),)*3; c.at((lerp(t,.3,.1,0,1.7),lerp(t,-3.9,-3.0,0,1.7),1.85),(0,0,1.45),roll=lerp(t,-5,-2,0,1))
     return u
 @shot(15.44, 16.64)
 def s12():
@@ -269,8 +269,8 @@ def s31():
     return u
 @shot(39.00, 40.48)
 def s32():
-    S = podium(); h = homie(loc=(0,-.6,0)); g = h.shades(); c = Cam(60,4); ct = empty(None,(.15,-1.28,.98),(0,6,0)); box((.52,.02,.30),'#fffaf0',ct); text('1 CAR',.095,'#22262e',ct,(0,-.014,.06)); text('0 HORSES',.085,RED,ct,(0,-.014,-.07))
-    def u(t, T): h.idle(t); q = snap(t,[(0,0),(.20,1)]); h.a(1,20+34*q,10,30+30*q); ct.scale = (max(.001,q),)*3; ct.rotation_euler = (0,R(5+3*math.sin(t*6)),0); h.a(-1,24,14,60); g.location.z = .045-.085*snap(t,[(0,0),(.95,1)]); h.face(t,tk(T,(39.0,40.48)),snap(t,[(0,0),(.95,8)]),.03,(0,0),tilt=5*snap(t,[(0,0),(.95,1)])); c.at((.10,-3.35+.2*t,1.55),(.12,-.6,1.44),roll=-3)
+    S = podium(); h = homie(loc=(0,-.6,0)); g = h.shades(); c = Cam(60,4); ct = empty(None,(.14,-1.28,1.02),(0,4,0)); box((.50,.02,.23),'#fffaf0',ct); text('1 CAR',.085,'#22262e',ct,(0,-.014,.045)); text('0 HORSES',.08,RED,ct,(0,-.014,-.055))
+    def u(t, T): h.idle(t); q = snap(t,[(0,0),(.20,1)]); h.a(1,20+34*q,10,30+30*q); ct.scale = (max(.001,q),)*3; ct.rotation_euler = (0,R(5+3*math.sin(t*6)),0); h.a(-1,24,14,60); g.location.z = .045-.085*snap(t,[(0,0),(.95,1)]); h.face(t,tk(T,(39.0,40.48)),snap(t,[(0,0),(.95,8)]),.03,(0,0),tilt=5*snap(t,[(0,0),(.95,1)])); c.at((.10,-3.35+.08*t,1.55),(.12,-.6,1.42),roll=-3)
     return u
 @shot(40.48, 41.92)
 def s33():
