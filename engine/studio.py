@@ -102,7 +102,7 @@ class Horse:
 
 def setup(w, spp):
     s = bpy.context.scene; r = s.render; r.engine = 'CYCLES'; r.resolution_x = w; r.resolution_y = w*16//9; r.use_persistent_data = True
-    cy = s.cycles; cy.samples = spp; cy.use_denoising = True; cy.denoiser = 'OPENIMAGEDENOISE'; cy.denoising_prefilter = 'FAST'; cy.denoising_quality = os.environ.get('DQ','FAST'); cy.max_bounces = 3; cy.diffuse_bounces = 2; cy.glossy_bounces = 1; cy.use_adaptive_sampling = False; cy.seed = 3
+    cy = s.cycles; cy.samples = spp; cy.use_denoising = True; cy.denoiser = 'OPENIMAGEDENOISE'; cy.denoising_prefilter = 'FAST'; cy.denoising_quality = os.environ.get('DQ','FAST'); cy.max_bounces = 3; cy.diffuse_bounces = 2; cy.glossy_bounces = 1; cy.use_adaptive_sampling = False; cy.use_light_tree = False; cy.seed = 3
     s.view_settings.view_transform = 'Standard'; s.view_settings.exposure = float(os.environ.get('EXP', 0)); r.image_settings.file_format = 'JPEG'; r.image_settings.quality = 96
     r.threads_mode = 'FIXED'; r.threads = int(os.environ.get('TH', 4))
 
