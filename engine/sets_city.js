@@ -38,7 +38,10 @@ export function buildStreet() {
   const tree = (x, z) => { cyl(.1, .13, 1.7, x, .9, z, mat('#7b4630')); for (let i = 0; i < 7; i++) add(new T.SphereGeometry(.5 + r() * .25, 16, 12), mat(['#4f9a54', '#5fae5f', '#3f8450'][i % 3]), x + (r() - .5) * 1.1, 2.1 + r() * .9, z + (r() - .5) * .8); }; tree(-5.2, 2.2); tree(5.6, 2.2); tree(-5.6, -7.2); tree(5.6, -7.2);
   // traffic light, next to the cafe kerb
   cyl(.05, .06, 2.5, -1.75, 1.3, 1.5, mat('#39415c')); box(.34, .78, .26, -1.75, 2.5, 1.5, mat('#2a3058')); const lamp = (y, c) => { const s = add(new T.SphereGeometry(.11, 20, 14), basic(c), -1.75, y, 1.37, false); s.scale.z = .5; return s; }; lamp(2.68, '#ff4a50'); lamp(2.34, '#244d38');
-  return { group: g };
+  // lie booth on the cafe pavement, only shown when a frame asks for it
+  const booth = new T.Group(); g.add(booth); const bb = (w, h, d, x, y, z, m) => box(w, h, d, x, y, z, m, true, booth), wd = mat('#c98345'); bb(1.5, .8, .5, .7, .5, 1.3, mat('#fff', rep(cv(256, 64, c => { for (let i = 0; i < 8; i++) { c.fillStyle = i % 2 ? '#c98345' : '#b9713a'; c.fillRect(i * 32, 0, 32, 64); } }), 1, 1))); bb(1.66, .07, .62, .7, .93, 1.3, mat('#8b4f32')); for (const q of [-.72, .72]) bb(.08, 2.3, .08, .7 + q, 1.25, 1.5, mat('#8b4f32')); bb(1.7, .5, .07, .7, 2.28, 1.44, mat('#8b4f32'));
+  const bs = plane(1.6, .42, .7, 2.28, 1.395, mat('#fff', text(768, 200, '#fff1d6', '#20124d', 'HOW ARE YOU?', 104)), Math.PI); g.remove(bs); booth.add(bs); booth.visible = false;
+  return { group: g, props: { booth } };
 }
 
 export function buildBank() {

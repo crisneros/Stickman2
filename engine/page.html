@@ -3,8 +3,8 @@
 <script type="module">
 const q=new URLSearchParams(location.search), ep=q.get('ep');
 await Promise.all([document.fonts.load('700 40px Fredoka'),document.fonts.load('600 40px Fredoka')]);
-const [{Stage,FPS},{buildCafe},{buildStreet,buildBank,buildVault},{shots},voice]=await Promise.all([import('/engine/stage.js'),import('/engine/set_cafe.js'),import('/engine/sets_city.js'),import(`/episodes/${ep}/shots.js`),fetch(`/episodes/${ep}/voice.json`).then(r=>r.json())]);
-const S=new Stage({cafe:buildCafe(),street:buildStreet(),bank:buildBank(),vault:buildVault()},voice),{list,end}=shots(S);
+const [{Stage,FPS},{buildCafe},{buildStreet,buildBank,buildVault},{buildBedroom,buildKitchen,buildStage},{shots},voice]=await Promise.all([import('/engine/stage.js'),import('/engine/set_cafe.js'),import('/engine/sets_city.js'),import('/engine/sets_home.js'),import(`/episodes/${ep}/shots.js`),fetch(`/episodes/${ep}/voice.json`).then(r=>r.json())]);
+const S=new Stage({cafe:buildCafe(),street:buildStreet(),bank:buildBank(),vault:buildVault(),bedroom:buildBedroom(),kitchen:buildKitchen(),stage:buildStage()},voice),{list,end}=shots(S);
 window.info={frames:Math.round(end*FPS),cuts:list.map(s=>[s.s,s.e])};
 window.grab=async(t,mime='image/jpeg')=>{const s=list.find(s=>t>=s.s&&t<s.e);if(s)S.render(s,t);else{S.c.fillStyle='#0c0720';S.c.fillRect(0,0,1920,1080)}
  const b=await new Promise(r=>S.cv.toBlob(r,mime,.96));const a=new Uint8Array(await b.arrayBuffer());let o='';for(let i=0;i<a.length;i+=32768)o+=String.fromCharCode(...a.subarray(i,i+32768));return btoa(o)};

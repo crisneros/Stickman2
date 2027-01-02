@@ -38,7 +38,7 @@ export class Stage {
   render(shot, t) {
     const u = (t - shot.s) / (shot.e - shot.s), lt = t - shot.s, f = shot.frame(u, lt, t), c = this.c, cam = this.cam;
     const C = f.cam; cam.fov = C.fov || 35; cam.position.set(...C.p); cam.up.set(Math.sin(C.roll || 0), Math.cos(C.roll || 0), 0); cam.lookAt(...C.t); cam.updateProjectionMatrix(); cam.updateMatrixWorld();
-    const L = f.light ?? 1; this.hemi.intensity = 2.0 * L; this.sun.intensity = 2.3 * L; const sn = f.set || 'cafe'; this.set = this.sets[sn]; if (f.monitor) this.set.monitor?.(f.monitor); for (const k in this.sets) this.sets[k].group.visible = k === sn; if (this.set.door) this.set.door.rotation.y = f.door || 0; if (this.set.swing) this.set.swing.rotation.y = f.swing ?? -1.9;
+    const L = f.light ?? 1; this.hemi.intensity = 2.0 * L; this.sun.intensity = 2.3 * L; const sn = f.set || 'cafe'; this.set = this.sets[sn]; if (f.monitor) this.set.monitor?.(f.monitor); for (const k in this.sets) this.sets[k].group.visible = k === sn; if (this.set.door) this.set.door.rotation.y = f.door || 0; this.set.night?.(!!f.night); for (const k in this.set.props || {}) this.set.props[k].visible = !!f.props?.includes(k); if (this.set.swing) this.set.swing.rotation.y = f.swing ?? -1.9;
     for (const k in this.chars) { const q = this.chars[k]; q.mesh.visible = q.sh.visible = q.blob.visible = false; }
     const head = {};
     for (const [name, p] of Object.entries(f.chars)) {
