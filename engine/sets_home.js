@@ -21,7 +21,8 @@ export function buildBedroom() {
   const night = windowAt(k, 1.9, 1.75, 1.3, 1.3, '#f4efe6');
   for (const q of [-1, 1]) box(.34, 1.75, .08, 1.9 + q * .85, 1.72, -2.86, mat('#e9773a'));
   // bed seen from its foot: the sleeper (no legs) sits at z -2.45 behind the blanket
-  const B = -1.0; box(2.0, 1.55, .12, B, .78, -2.9, mat('#7b4630')); box(1.8, 1.3, .05, B, .8, -2.82, mat('#8f5638')); box(1.9, .34, 2.2, B, .2, -1.72, mat('#8b4f32')); const pl = ball(.5, B, .98, -2.72, mat('#fff')); pl.scale.set(1.25, .62, .25); box(1.86, .44, 1.75, B, .54, -1.46, mat('#4f9ad0')); const roll = cyl(.1, .1, 1.86, B, .76, -2.3, mat('#fff1d6')); roll.rotation.z = Math.PI / 2; box(1.88, .03, .34, B, .775, -2.12, mat('#fff1d6')); for (let i = 0; i < 3; i++) box(1.88, .012, .1, B, .768, -1.75 + i * .42, mat('#ffe07a'));
+  const B = -1.0, soft = (w, h, d, x, y, z, m) => k.add(new T.BoxGeometry(w, h, d, 12, 1, 14), m, x, y, z);   // finely split: the camera hangs right over the foot end, and big triangles there clip badly
+   box(2.0, 1.55, .12, B, .78, -2.9, mat('#7b4630')); box(1.8, 1.3, .05, B, .8, -2.82, mat('#8f5638')); soft(1.9, .34, 2.2, B, .2, -1.72, mat('#8b4f32')); const pl = ball(.5, B, .98, -2.72, mat('#fff')); pl.scale.set(1.25, .62, .25); soft(1.86, .44, 1.75, B, .54, -1.46, mat('#4f9ad0')); const roll = cyl(.1, .1, 1.86, B, .76, -2.3, mat('#fff1d6')); roll.rotation.z = Math.PI / 2; box(1.88, .03, .34, B, .775, -2.12, mat('#fff1d6')); for (let i = 0; i < 3; i++) soft(1.88, .012, .1, B, .768, -1.75 + i * .42, mat('#ffe07a'));
   // night table + clock + lamp
   box(.62, .6, .6, .5, .3, -2.5, mat('#8b4f32')); box(.66, .05, .64, .5, .62, -2.5, mat('#a5623f')); cyl(.03, .03, .34, .7, .8, -2.65, mat('#39415c')); cyl(.1, .2, .22, .7, 1.02, -2.65, mat('#ffc53d'));
   floor(2.6, 1.3, mat('#e2604f'), .6, .008, -.3);
